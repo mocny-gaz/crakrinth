@@ -6,6 +6,7 @@ import {
 	GameIcon,
 	GaugeIcon,
 	HeartHandshakeIcon,
+	InfoIcon,
 	LanguagesIcon,
 	PaintbrushIcon,
 	Settings2Icon,
@@ -30,6 +31,7 @@ import { computed, provide, ref, watch } from 'vue'
 import ModrinthAccountSettings from '@/components/ui/settings/account/ModrinthAccountSettings.vue'
 import ProfileSettings from '@/components/ui/settings/account/ProfileSettings.vue'
 import SocialSettings from '@/components/ui/settings/account/SocialSettings.vue'
+import AboutSettings from '@/components/ui/settings/display/AboutSettings.vue'
 import AppearanceSettings from '@/components/ui/settings/display/AppearanceSettings.vue'
 import BehaviorSettings from '@/components/ui/settings/display/BehaviorSettings.vue'
 import FeatureFlagSettings from '@/components/ui/settings/display/FeatureFlagSettings.vue'
@@ -72,6 +74,10 @@ const tabCategories = defineMessages({
 	instances: {
 		id: 'app.settings.sidebar.label.instances',
 		defaultMessage: 'Instances',
+	},
+	about: {
+		id: 'app.settings.sidebar.label.about',
+		defaultMessage: 'About',
 	},
 })
 
@@ -179,6 +185,15 @@ const tabs = [
 		icon: GaugeIcon,
 		content: ResourceManagementSettings,
 	},
+	{
+		name: defineMessage({
+			id: 'app.settings.tabs.about',
+			defaultMessage: 'About',
+		}),
+		category: tabCategories.about,
+		icon: InfoIcon,
+		content: AboutSettings,
+	},
 ]
 
 const availableTabs = computed(() =>
@@ -233,6 +248,11 @@ function show() {
 	modal.value?.show()
 }
 
+function showAbout(): void {
+	modal.value?.setTab(availableTabs.value.findIndex((tab) => tab.content === AboutSettings))
+	modal.value?.show()
+}
+
 function showProfile(): void {
 	const profileTabIndex = availableTabs.value.findIndex((tab) => tab.content === ProfileSettings)
 	if (profileTabIndex >= 0) {
@@ -241,7 +261,7 @@ function showProfile(): void {
 	modal.value?.show()
 }
 
-defineExpose({ show, showProfile })
+defineExpose({ show, showAbout, showProfile })
 
 const { progress, version: downloadingVersion } = injectAppUpdateDownloadProgress()
 

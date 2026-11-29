@@ -34,7 +34,6 @@
 			"providerShortName": null,
 			"signingIdentity": null,
 			"dmg": {
-				"background": "./dmg/dmg-background.png",
 				"windowSize": {
 					"width": 661,
 					"height": 432

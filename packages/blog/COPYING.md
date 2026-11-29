@@ -8,8 +8,4 @@ The use of Modrinth branding elements, including but not limited to the wrench-i
 
 > All rights reserved. © 2020-2025 Rinth, Inc.
 
-This includes, but may not be limited to, the following files:
-
-- src/articles/\*
-- src/compiled/\*
-- public/\*
+Crakrinth ships none of these files. The blog articles and their images were removed.

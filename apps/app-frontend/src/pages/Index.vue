@@ -102,6 +102,7 @@ useAppEvent('instance', async (event) => {
 	<div class="p-6 flex flex-col gap-2">
 		<h1 v-if="recentInstances?.length > 0" class="m-0 text-2xl font-extrabold">Welcome back!</h1>
 		<h1 v-else class="m-0 text-2xl font-extrabold">Welcome to Crakrinth!</h1>
+		<p class="m-0 text-sm text-secondary">A fork of Modrinth App, not made by Modrinth.</p>
 		<RecentWorldsList :recent-instances="recentInstances" />
 		<RowDisplay
 			v-if="hasFeaturedProjects"

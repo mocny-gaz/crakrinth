@@ -1,9 +1,12 @@
 use super::dirs::INSTANCES_FOLDER_NAME;
+use crate::event::LoadingBarType;
+use crate::event::emit::{emit_loading, init_loading};
 use serde::Serialize;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteConnection, SqlitePoolOptions};
 use sqlx::{ConnectOptions, Connection, Pool, Sqlite};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use tokio::sync::mpsc::UnboundedSender;
 
 /// Tables copied row by row. Keys are text ids, so rows never collide with
 /// different data; rows that already exist are left alone.
@@ -53,18 +56,35 @@ fn quote(name: &str) -> String {
     format!("\"{}\"", name.replace('"', "\"\""))
 }
 
-fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
+fn copy_dir(
+    from: &Path,
+    to: &Path,
+    progress: &UnboundedSender<u64>,
+) -> std::io::Result<()> {
     std::fs::create_dir_all(to)?;
     for entry in std::fs::read_dir(from)? {
         let entry = entry?;
         let target = to.join(entry.file_name());
         if entry.path().is_dir() {
-            copy_dir(&entry.path(), &target)?;
+            copy_dir(&entry.path(), &target, progress)?;
         } else {
-            std::fs::copy(entry.path(), target)?;
+            let _ = progress.send(std::fs::copy(entry.path(), target)?);
         }
     }
     Ok(())
+}
+
+fn dir_size(path: &Path) -> u64 {
+    std::fs::read_dir(path)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| match entry.metadata() {
+            Ok(meta) if meta.is_dir() => dir_size(&entry.path()),
+            Ok(meta) => meta.len(),
+            Err(_) => 0,
+        })
+        .sum()
 }
 
 /// Columns that exist in both this database and the attached `src` one.
@@ -150,7 +170,9 @@ pub(crate) async fn import_folder(
     let (_work, copy_str, source) = open_source_copy(folder).await?;
 
     if let Some(selected) = selected {
-        sqlx::query("PRAGMA foreign_keys = ON").execute(&source).await?;
+        sqlx::query("PRAGMA foreign_keys = ON")
+            .execute(&source)
+            .await?;
         let mut delete = sqlx::QueryBuilder::<Sqlite>::new(
             "DELETE FROM instances WHERE id NOT IN (",
         );
@@ -218,6 +240,18 @@ async fn merge(
             .collect::<BTreeSet<_>>();
 
     // Pick a free folder name for every new instance and copy its folder.
+    let total = new_instances
+        .iter()
+        .map(|(_, path)| dir_size(&source_instances.join(path)))
+        .sum::<u64>();
+    let bar = init_loading(
+        LoadingBarType::PackImport {
+            pack_name: "Modrinth App".to_string(),
+        },
+        total.max(1) as f64,
+        "Importing from Modrinth App",
+    )
+    .await?;
     let mut plan = Vec::new();
     for (id, path) in new_instances {
         let mut target = path.clone();
@@ -235,9 +269,14 @@ async fn merge(
         let from = source_instances.join(&path);
         let to = instances_dir.join(&target);
         if from.is_dir() {
-            tokio::task::spawn_blocking(move || copy_dir(&from, &to))
-                .await
-                .map_err(|e| error(e.to_string()))??;
+            let (progress, mut copied) = tokio::sync::mpsc::unbounded_channel();
+            let copy = tokio::task::spawn_blocking(move || {
+                copy_dir(&from, &to, &progress)
+            });
+            while let Some(bytes) = copied.recv().await {
+                emit_loading(&bar, bytes as f64, None)?;
+            }
+            copy.await.map_err(|e| error(e.to_string()))??;
         }
         plan.push((id, target));
     }
@@ -379,6 +418,7 @@ mod tests {
         std::fs::create_dir_all(source_dir.join("profiles/Pack/mods")).unwrap();
         std::fs::write(source_dir.join("profiles/Pack/mods/a.jar"), b"jar")
             .unwrap();
+        crate::EventState::init().await.unwrap();
         let source = migrated(&source_dir.join("app.db")).await;
         add_instance(&source, "id-1", "Pack").await;
         add_instance(&source, "id-2", "Other").await;

@@ -1,4 +1,49 @@
 {
+  "app.about.changes.import": {
+    "message": "Import instances, accounts and settings from Modrinth App."
+  },
+  "app.about.changes.java": {
+    "message": "Optimised Java reuses the Java that Modrinth App already downloaded."
+  },
+  "app.about.changes.no-ads": {
+    "message": "No ads, no analytics, no news feed and no Modrinth Hosting."
+  },
+  "app.about.changes.offline": {
+    "message": "Offline accounts, so you can play without signing in anywhere."
+  },
+  "app.about.changes.sign-in": {
+    "message": "Signing in with a Modrinth account is optional and off until you turn it on."
+  },
+  "app.about.changes.title": {
+    "message": "What it changes"
+  },
+  "app.about.changes.updates": {
+    "message": "Automatic updates are optional, and you can install any version of Crakrinth."
+  },
+  "app.about.fork": {
+    "message": "Crakrinth is a fork of Modrinth App 0.17.10. It is not made, reviewed or supported by Modrinth or Rinth, Inc. Please do not ask Modrinth for help with Crakrinth."
+  },
+  "app.about.license": {
+    "message": "Crakrinth is free software under the GNU General Public License, version 3 only. The source code is on GitHub."
+  },
+  "app.about.license.title": {
+    "message": "License and source"
+  },
+  "app.about.separate": {
+    "message": "Crakrinth has its own name, icon and data folder, so it can be installed next to Modrinth App. Mods, modpacks and other projects still come from Modrinth, so browsing and downloading work as you know them."
+  },
+  "app.about.separate.title": {
+    "message": "Not the same app"
+  },
+  "app.about.source": {
+    "message": "Open the source code"
+  },
+  "app.about.thanks": {
+    "message": "Thank you to the Modrinth developers for creating such a wonderful app. Crakrinth exists because of your work."
+  },
+  "app.about.title": {
+    "message": "About Crakrinth"
+  },
   "app.action-bar.downloading-java": {
     "message": "Downloading Java {version}"
   },
@@ -815,6 +860,9 @@
   "app.modrinth-sign-in.off.title": {
     "message": "Modrinth account sign in is off"
   },
+  "app.nav.about": {
+    "message": "About"
+  },
   "app.nav.create-new-instance": {
     "message": "Create new instance"
   },
@@ -1031,8 +1079,14 @@
   "app.settings.resource-management.maximum-concurrent-writes.title": {
     "message": "Maximum concurrent writes"
   },
+  "app.settings.sidebar.label.about": {
+    "message": "About"
+  },
   "app.settings.sidebar.label.instances": {
     "message": "Instances"
+  },
+  "app.settings.tabs.about": {
+    "message": "About"
   },
   "app.settings.tabs.appearance": {
     "message": "Appearance"

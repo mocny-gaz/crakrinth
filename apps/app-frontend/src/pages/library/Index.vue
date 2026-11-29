@@ -4,7 +4,6 @@ import { Button, injectNotificationManager, NavTabs } from '@modrinth/ui'
 import { inject, ref, shallowRef } from 'vue'
 import { useRoute } from 'vue-router'
 
-import { NewInstanceImage } from '@/assets/icons'
 import { useAppEvent } from '@/composables/use-app-event'
 import { list } from '@/helpers/instance'
 import { useRootBreadcrumb } from '@/providers/breadcrumbs'
@@ -59,9 +58,6 @@ useAppEvent('instance', async () => {
 			<RouterView v-if="route.path.startsWith('/library')" :instances="instances" />
 		</template>
 		<div v-else class="no-instance">
-			<div class="icon">
-				<NewInstanceImage />
-			</div>
 			<h3>No instances found</h3>
 			<Button type="colored" color="brand" :disabled="offline" @click="showCreationModal?.()">
 				<PlusIcon />
@@ -83,13 +79,6 @@ useAppEvent('instance', async () => {
 	p,
 	h3 {
 		margin: 0;
-	}
-
-	.icon {
-		svg {
-			width: 10rem;
-			height: 10rem;
-		}
 	}
 }
 </style>

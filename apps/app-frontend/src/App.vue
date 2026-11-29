@@ -43,7 +43,6 @@ import {
 	providePageContext,
 	providePopupNotificationManager,
 	TeleportOverflowMenu,
-	TextLogo,
 	useDebugLogger,
 	useFormatBytes,
 	useVIntl,
@@ -361,6 +360,10 @@ const messages = defineMessages({
 	modrinthSignInOffBody: {
 		id: 'app.modrinth-sign-in.off.body',
 		defaultMessage: 'Turn it on in Settings, Modrinth account, before you sign in.',
+	},
+	about: {
+		id: 'app.nav.about',
+		defaultMessage: 'About',
 	},
 	signInToModrinthAccount: {
 		id: 'app.nav.sign-in-to-modrinth-account',
@@ -1293,6 +1296,13 @@ provideAppUpdateDownloadProgress(appUpdateDownload)
 				<PlusIcon />
 			</NavButton>
 			<div class="flex flex-grow"></div>
+			<button
+				type="button"
+				class="cursor-pointer appearance-none border-0 bg-transparent p-0 text-xs font-semibold text-brand underline"
+				@click="appSettingsModal?.showAbout()"
+			>
+				{{ formatMessage(messages.about) }}
+			</button>
 			<NavButton
 				v-tooltip.right="formatMessage(commonMessages.settingsLabel)"
 				:to="() => appSettingsModal?.show()"
@@ -1355,7 +1365,7 @@ provideAppUpdateDownloadProgress(appUpdateDownload)
 		</div>
 		<div data-tauri-drag-region class="app-grid-statusbar bg-bg-raised h-[--top-bar-height] flex">
 			<div data-tauri-drag-region class="flex min-w-0 flex-1 items-center overflow-hidden p-2">
-				<TextLogo class="h-7 w-auto shrink-0 text-contrast pointer-events-none" />
+				<span class="pointer-events-none text-xl font-extrabold text-contrast">Crakrinth</span>
 				<div data-tauri-drag-region class="ml-2 flex shrink-0 items-center gap-2">
 					<IconButton
 						type="outlined"
