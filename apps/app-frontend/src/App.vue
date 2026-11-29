@@ -299,6 +299,18 @@ const authUnreachable = computed(() => {
 
 onMounted(async () => {
 	await useCheckDisableMouseover()
+	if (!localStorage.getItem('crakrinth.fork_notice_seen')) {
+		localStorage.setItem('crakrinth.fork_notice_seen', '1')
+		addNotification({
+			title: formatMessage(messages.forkNoticeTitle),
+			text: formatMessage(messages.forkNoticeBody),
+			type: 'info',
+			autoCloseMs: 20000,
+			buttons: [
+				{ label: formatMessage(messages.about), action: () => appSettingsModal.value?.showAbout() },
+			],
+		})
+	}
 	document.querySelector('body').addEventListener('click', handleClick)
 	document.querySelector('body').addEventListener('auxclick', handleAuxClick)
 
@@ -364,6 +376,14 @@ const messages = defineMessages({
 	about: {
 		id: 'app.nav.about',
 		defaultMessage: 'About',
+	},
+	forkNoticeTitle: {
+		id: 'app.fork-notice.title',
+		defaultMessage: 'Crakrinth is a fork of Modrinth App',
+	},
+	forkNoticeBody: {
+		id: 'app.fork-notice.body',
+		defaultMessage: 'It is not made or supported by Modrinth. The About tab shows what it changes.',
 	},
 	signInToModrinthAccount: {
 		id: 'app.nav.sign-in-to-modrinth-account',

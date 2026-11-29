@@ -26,7 +26,7 @@
 				"installerHooks": "./nsis/hooks.nsi"
 			}
 		},
-		"longDescription": "Crakrinth is a desktop application for managing your Minecraft mods",
+		"longDescription": "Crakrinth is a fork of Modrinth App. It is not made by Modrinth.",
 		"macOS": {
 			"entitlements": "App.entitlements",
 			"exceptionDomain": "",
@@ -48,7 +48,7 @@
 				}
 			}
 		},
-		"shortDescription": "Crakrinth",
+		"shortDescription": "Crakrinth, a fork of Modrinth App",
 		"linux": {
 			"deb": {
 				"depends": []

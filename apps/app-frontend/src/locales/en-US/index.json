@@ -293,6 +293,9 @@
   "app.browse.back-to-instance": {
     "message": "Back to instance"
   },
+  "app.browse.content-from-modrinth": {
+    "message": "Content from Modrinth"
+  },
   "app.browse.discover-project-type": {
     "message": "Discover {projectType}"
   },
@@ -343,6 +346,12 @@
   },
   "app.export-modal.version-number-placeholder": {
     "message": "1.0.0"
+  },
+  "app.fork-notice.body": {
+    "message": "It is not made or supported by Modrinth. The About tab shows what it changes."
+  },
+  "app.fork-notice.title": {
+    "message": "Crakrinth is a fork of Modrinth App"
   },
   "app.import-settings.choose": {
     "message": "Choose folder"
@@ -881,6 +890,9 @@
   "app.nav.signed-in-as": {
     "message": "Signed in as <user>{username}</user>"
   },
+  "app.project.content-from-modrinth": {
+    "message": "Content from Modrinth"
+  },
   "app.project.install-button.already-installed": {
     "message": "This project is already installed"
   },
@@ -916,6 +928,9 @@
   },
   "app.settings.app-version": {
     "message": "Crakrinth {version}"
+  },
+  "app.settings.based-on": {
+    "message": "Based on Modrinth App {version}"
   },
   "app.settings.default-instance-options.environment-variables.description": {
     "message": "Environment variables set when launching an instance."

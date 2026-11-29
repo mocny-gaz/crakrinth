@@ -171,6 +171,7 @@
 						</template>
 					</template>
 				</ProjectPageHeader>
+				<p class="m-0 text-sm text-secondary">{{ formatMessage(messages.contentFromModrinth) }}</p>
 				<NavTabs
 					:links="[
 						{
@@ -352,6 +353,10 @@ const themeStore = useTheming()
 const { formatMessage } = useVIntl()
 
 const messages = defineMessages({
+	contentFromModrinth: {
+		id: 'app.project.content-from-modrinth',
+		defaultMessage: 'Content from Modrinth',
+	},
 	backToBrowse: {
 		id: 'app.project.install-context.back-to-browse',
 		defaultMessage: 'Back to discover',

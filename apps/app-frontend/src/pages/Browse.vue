@@ -540,6 +540,10 @@ window.addEventListener('online', () => {
 })
 
 const messages = defineMessages({
+	contentFromModrinth: {
+		id: 'app.browse.content-from-modrinth',
+		defaultMessage: 'Content from Modrinth',
+	},
 	addServersToInstance: {
 		id: 'app.browse.add-servers-to-instance',
 		defaultMessage: 'Adding server to instance',
@@ -1296,6 +1300,7 @@ provideBrowseManager({
 
 <template>
 	<div class="flex flex-col gap-3 p-6">
+		<p class="m-0 text-sm text-secondary">{{ formatMessage(messages.contentFromModrinth) }}</p>
 		<BrowsePageLayout>
 			<template #after>
 				<ContextMenu ref="contextMenuRef" @option-clicked="handleOptionsClick">

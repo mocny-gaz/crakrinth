@@ -303,6 +303,10 @@ const messages = defineMessages({
 		id: 'app.settings.app-version',
 		defaultMessage: 'Crakrinth {version}',
 	},
+	basedOn: {
+		id: 'app.settings.based-on',
+		defaultMessage: 'Based on Modrinth App {version}',
+	},
 	macos: {
 		id: 'app.settings.operating-system.macos',
 		defaultMessage: 'macOS',
@@ -366,6 +370,9 @@ const messages = defineMessages({
 					<div class="max-w-[200px]">
 						<p class="m-0">
 							{{ formatMessage(messages.appVersion, { version }) }}
+						</p>
+						<p class="m-0">
+							{{ formatMessage(messages.basedOn, { version: version.split('+')[0] }) }}
 						</p>
 						<p class="m-0">
 							<span v-if="osPlatform === 'macos'">{{ formatMessage(messages.macos) }}</span>
