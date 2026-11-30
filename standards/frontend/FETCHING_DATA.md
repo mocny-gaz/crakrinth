@@ -164,9 +164,3 @@ TanStack Query uses key prefixes during invalidation:
 // Invalidate all v3 project queries.
 queryClient.invalidateQueries({ queryKey: ['project', 'v3'] })
 ```
-
-## Key Files
-
-- `apps/frontend/src/plugins/tanstack.ts`: Contains the `QueryClient` setup and SSR hydration.
-- `apps/frontend/src/composables/query-client.ts`: Contains the `useAppQueryClient()` helper.
-- `apps/frontend/src/composables/queries/`: Contains reusable query-option factories.

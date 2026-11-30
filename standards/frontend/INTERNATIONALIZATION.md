@@ -163,8 +163,3 @@ Get all internationalization utilities from `@modrinth/ui`:
 - `useVIntl`: Supplies `formatMessage`.
 - `IntlFormatted`: Renders rich-text messages.
 - `normalizeChildren`: Normalizes complex rich-text slot children.
-
-## Reference Examples
-
-- Variables and plurals: `apps/frontend/src/pages/frog.vue`.
-- Rich text with link tags: `apps/frontend/src/error.vue`.

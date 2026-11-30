@@ -22,7 +22,7 @@ For a shared layout:
 1. Define a provider contract for all platform operations.
 2. Put common UI and state logic in the shared layout.
 3. Put reusable search, filter, and selection logic in local composables.
-4. Implement the contract in `apps/frontend/` and `apps/app-frontend/`.
+4. Implement the contract in `apps/app-frontend/`.
 5. Use optional contract fields only for capabilities that are not available on both platforms.
 
 For a wrapped layout:

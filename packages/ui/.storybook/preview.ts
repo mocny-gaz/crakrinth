@@ -1,9 +1,5 @@
 import 'floating-vue/dist/style.css'
 import '../../assets/styles/defaults.scss'
-// frontend css imports
-// import '../../../apps/frontend/src/assets/styles/global.scss'
-// import '../../../apps/frontend/src/assets/styles/tailwind.css'
-// ---
 // app-frontend css imports
 import '../../../apps/app-frontend/src/assets/stylesheets/global.scss'
 import './preview.scss'

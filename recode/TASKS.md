@@ -73,6 +73,7 @@ Edit freely. Mark done with [x].
 
 ## Crystal Launcher import
 - [ ] Import all data from Crystal Launcher (instances, accounts, settings, Java paths, whatever it stores), bug proof and smooth, no errors
+- [ ] Received CrystalLauncherN.zip on 2026-11-30: it is only the bootstrap installer (Install_Crystal_Launcher.exe, .NET, bootstrap rev. 60, plus a per user crystal.clkey and a README). It holds no instance or settings layout. Strings show a Java wrapper (package ovh.leszczu8023.crystalwrapper), official sites crystal-launcher.pl and crystal-launcher.net, data under AppData (ProgramData when the path has non ASCII characters). Still needed: the installed launcher folder
 - [ ] Needed from the user first: what Crystal Launcher is (name of the maker or a link), its data folder path on Windows, a file tree listing or a zip of one instance and its settings and accounts files (tokens removed), and which data to bring over
 - [ ] Only start after the Windows tests above pass. Reuse the Modrinth App import: the instance picker (FileTreeSelect), the PackImport progress popup, the remembered folder, copy folders after the database work and remove them again on failure
 
@@ -81,7 +82,7 @@ Edit freely. Mark done with [x].
 - [x] DMG background image and its config removed
 - [x] README links packages/ui/COPYING.md; root COPYING.md no longer lists deleted cover images; packages/blog/COPYING.md updated
 - [x] Blog articles and images deleted (user ran git rm, commit 375110e81)
-- [ ] Optional: delete restricted website branding: git rm -r apps/frontend/src/components/brand apps/frontend/src/public/favicon.ico apps/frontend/src/public/favicon-light.ico apps/frontend/src/assets/images/404.svg (breaks only the website build, the app typechecks without them, tested)
+- [x] (done by the website removal, nothing left to delete) Optional: delete restricted website branding: git rm -r apps/frontend/src/components/brand apps/frontend/src/public/favicon.ico apps/frontend/src/public/favicon-light.ico apps/frontend/src/assets/images/404.svg (breaks only the website build, the app typechecks without them, tested)
 - [ ] Remake the icons as Crakrinth artwork (paths below)
 - [x] Rinthbot images removed, illustrations removed, index.ts has no Modrinth or Rinthbot exports
 - [x] README and apps/app/Cargo.toml say Crakrinth
@@ -90,7 +91,17 @@ Edit freely. Mark done with [x].
 - [x] Blog and news screenshots in packages/blog and apps/frontend/src/public/news are Modrinth's and are still in the repo (checked on the fork HEAD: both are gone, packages/blog holds only code and docs)
 - [x] .github/workflows/theseus-build.yml kept the old Modrinth App workflow name, dev product identifiers and artifact patterns: deleted it and theseus-release.yml, which was triggered by it and uploaded to launcher-files.modrinth.com; Cargo.toml comments and HANDOFF.md updated (0032)
 - [x] packages/ui/COPYING.md referred to src/components/servers/MedalBackgroundImage.vue: the file was not deleted, it moved to src/components/servers/marketing/, so the entry now has the real path (0033)
-- [ ] Decide: Medal files in packages/ui/src/components/servers/marketing (MedalBackgroundImage.vue, MedalServerListing.vue, MedalServerCountdown.vue, their story and index.ts export) load Medal artwork from cdn-raw.modrinth.com. The app does not use them, the website hosting layouts do. Option: git rm them and the COPYING.md entry (breaks only the website build)
+- [ ] Decide: Medal files in packages/ui/src/components/servers/marketing (MedalBackgroundImage.vue, MedalServerListing.vue, MedalServerCountdown.vue, their story and index.ts export) load Medal artwork from cdn-raw.modrinth.com. The website is gone and the app never used them. Only the hosting layouts in packages/ui (layouts/wrapped/hosting and others) still use them, and nothing renders those either. Option: git rm the hosting layouts and the Medal files together with the COPYING.md entry (needs a typecheck of the app and ui after)
+
+## Website removal (2026-11-30, only the app is left)
+- [x] git rm -r: apps/frontend, apps/docs, apps/labrinth, apps/daedalus_client, apps/app-playground, packages/moderation, labrinth-derive, modrinth-log, modrinth-maxmind, modrinth-util, neverbounce, xredis, muralpay, sqlx-tracing (run as commands, they are too big for a patch)
+- [x] Cargo.toml: members and 72 unused workspace dependencies removed, release-labrinth profile removed; Cargo.lock only lost entries (1225 to 874 packages, none added or changed)
+- [x] pnpm-lock.yaml regenerated (workspace is 11 projects), @sentry/cli removed from onlyBuiltDependencies, root scripts web:dev, web:build, docs:dev, pages:build, prepr:frontend:web removed
+- [x] Workflows deleted: frontend-deploy, frontend-preview, labrinth-build, daedalus-docker, daedalus-run, cmd-deploy, slash-cmds; turbo-ci lost the labrinth and sqlx steps; crak-release.yml untouched
+- [x] docker-compose.yml, .dockerignore, labrinth scripts, web/hosting/API issue templates removed; crowdin, typos, gitignore, idea, vscode, mergify and AGENTS.md cleaned
+- [x] packages/blog keeps only changelog.ts (packages/ui imports its types); the article compile and check scripts were website only
+- [ ] standards/frontend/CROSS_PLATFORM_PAGES.md and FETCHING_DATA.md still describe the Nuxt website in their examples; rewrite or delete them
+- [ ] Decide: remove the unused hosting layouts and Medal files from packages/ui (see License review)
 
 ## Tools
 - [x] avd.py helper for Windows (branches, patches, build, keys, release)

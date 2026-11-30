@@ -369,17 +369,3 @@ export const editLoadersStageConfig: StageConfigInput<MyContext> = {
 ```
 
 Call `modal.value?.setStage('edit-loaders')` to open the stage. This stage does not change the progress indicator.
-
-## Reference Implementation
-
-The version create-and-edit modal is the most complete example:
-
-| File                                                          | Purpose                                |
-| ------------------------------------------------------------- | -------------------------------------- |
-| `apps/frontend/src/providers/version/manage-version-modal.ts` | Contains context and application logic. |
-| `apps/frontend/src/providers/version/stages/index.ts`         | Exports all stage configurations.       |
-| `apps/frontend/src/providers/version/stages/*-stage.ts`       | Contains each stage configuration.      |
-
-The context has computed properties for conditional UI. It also has dependency watchers and granular button loading states.
-
-The create and edit flows use the same stages with different button configurations.

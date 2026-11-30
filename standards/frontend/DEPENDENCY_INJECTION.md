@@ -137,25 +137,9 @@ export function setupMyFeatureProvider() {
 
 Register the function in `apps/app-frontend/src/providers/setup.ts`. `App.vue` calls this setup file from its `setup()` function.
 
-### Website Frontend
-
-Provide the context in `apps/frontend/src/app.vue`. Use Nuxt `useState()` when the state needs SSR hydration:
-
-```ts
-provideMyFeature({
-	items: useState<Item[]>('my-feature-items', () => []),
-	addItem: async (item) => {
-		await $fetch('/api/items', { method: 'POST', body: item })
-	},
-	removeItem: async (id) => {
-		await $fetch(`/api/items/${id}`, { method: 'DELETE' })
-	},
-})
-```
-
 ## Use Providers
 
-Inject the provider in a component in `packages/ui`, `apps/frontend`, or `apps/app-frontend`:
+Inject the provider in a component in `packages/ui` or `apps/app-frontend`:
 
 ```vue
 <script setup lang="ts">
@@ -194,6 +178,5 @@ Use props and emits by default. DI adds an indirect layer, so use it only for a 
 
 - `packages/ui/src/providers/index.ts`: Contains the `createContext` factory and provider exports.
 - `packages/ui/src/providers/*.ts`: Contains provider definitions.
-- `apps/frontend/src/app.vue`: Contains the Nuxt root-provider setup.
 - `apps/app-frontend/src/App.vue`: Contains the Tauri root-provider setup.
 - `apps/app-frontend/src/providers/setup/`: Contains the app provider setup functions.

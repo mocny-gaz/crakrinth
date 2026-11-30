@@ -53,9 +53,6 @@ Thumbs.db
 .nitro
 .cache
 
-# frontend generated files
-apps/frontend/src/generated
-
 .turbo
 target
 generated
@@ -69,23 +66,14 @@ generated
 !apps/app-frontend/src/generated/app-events/postcard/package.json
 .env
 
-# app testing dir
-app-playground-data/*
-
 .astro
 .claude/
 .letta
-
-# labrinth demo fixtures
-apps/labrinth/fixtures/demo
 
 *storybook.log
 storybook-static
 
 .wrangler/
-
-# frontend robots.txt
-apps/frontend/src/public/robots.txt
 
 # Oh My Code
 .omc/
