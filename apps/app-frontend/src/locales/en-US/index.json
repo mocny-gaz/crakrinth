@@ -317,9 +317,6 @@
   "app.browse.hide-installed-modpacks": {
     "message": "Hide already installed"
   },
-  "app.browse.project-type.modpacks": {
-    "message": "Modpacks"
-  },
   "app.browse.server-instance-content-warning": {
     "message": "Adding content may prevent you from joining this server. Any content you add will be removed when the managed server content is updated."
   },

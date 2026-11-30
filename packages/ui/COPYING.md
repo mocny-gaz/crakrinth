@@ -14,4 +14,4 @@ Crakrinth ships none of this branding. The logo and wordmark components were rem
 
 The following files are owned by their respective copyright holders and must be used within each of their Brand Guidelines:
 
-- src/components/servers/MedalBackgroundImage.vue
+- src/components/servers/marketing/MedalBackgroundImage.vue
