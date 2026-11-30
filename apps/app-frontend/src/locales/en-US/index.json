@@ -179,6 +179,15 @@
   "app.action-bar.view-logs": {
     "message": "View logs"
   },
+  "app.appearance-settings.accent-color.description": {
+    "message": "Pick the color of buttons, toggles and links."
+  },
+  "app.appearance-settings.accent-color.reset": {
+    "message": "Reset to cyan"
+  },
+  "app.appearance-settings.accent-color.title": {
+    "message": "Accent color"
+  },
   "app.appearance-settings.advanced-rendering.description": {
     "message": "Enable visual effects such as background blur. This may reduce performance without hardware acceleration."
   },

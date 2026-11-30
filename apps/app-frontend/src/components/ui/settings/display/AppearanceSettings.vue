@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { defineMessages, ThemeSelector, Toggle, useVIntl } from '@modrinth/ui'
+import { Button, defineMessages, ThemeSelector, Toggle, useVIntl } from '@modrinth/ui'
 import { computed, ref, watch } from 'vue'
 
+import { accentColor, DEFAULT_ACCENT_COLOR, setAccentColor } from '@/helpers/accent-color.ts'
 import { get, set } from '@/helpers/settings.ts'
 import { getOS } from '@/helpers/utils'
 import { useTheming } from '@/store/state'
@@ -11,6 +12,18 @@ const themeStore = useTheming()
 const { formatMessage } = useVIntl()
 
 const messages = defineMessages({
+	accentColorTitle: {
+		id: 'app.appearance-settings.accent-color.title',
+		defaultMessage: 'Accent color',
+	},
+	accentColorDescription: {
+		id: 'app.appearance-settings.accent-color.description',
+		defaultMessage: 'Pick the color of buttons, toggles and links.',
+	},
+	accentColorReset: {
+		id: 'app.appearance-settings.accent-color.reset',
+		defaultMessage: 'Reset to cyan',
+	},
 	colorThemeTitle: {
 		id: 'app.appearance-settings.color-theme.title',
 		defaultMessage: 'Color theme',
@@ -73,6 +86,26 @@ watch(
 		:theme-options="themeOptions"
 		system-theme-color="system"
 	/>
+
+	<div class="mt-6 flex items-center justify-between gap-4">
+		<div>
+			<h2 class="m-0 text-lg font-semibold text-contrast">
+				{{ formatMessage(messages.accentColorTitle) }}
+			</h2>
+			<p class="m-0 mt-1">{{ formatMessage(messages.accentColorDescription) }}</p>
+		</div>
+		<div class="flex items-center gap-2">
+			<input
+				type="color"
+				:value="accentColor"
+				class="h-9 w-12 cursor-pointer border-0 bg-transparent p-0"
+				@input="setAccentColor(($event.target as HTMLInputElement).value)"
+			/>
+			<Button type="outlined" @click="setAccentColor(DEFAULT_ACCENT_COLOR)">
+				{{ formatMessage(messages.accentColorReset) }}
+			</Button>
+		</div>
+	</div>
 
 	<div class="mt-6 flex items-center justify-between">
 		<div>

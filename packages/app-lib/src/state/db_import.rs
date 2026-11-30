@@ -24,9 +24,10 @@ const COPIED_TABLES: &[&str] = &[
     "instance_links",
     "instance_quarantines",
     "join_log",
+    "minecraft_users",
+    "default_minecraft_capes",
     "custom_minecraft_skin_textures",
     "custom_minecraft_skins",
-    "minecraft_users",
     "modrinth_users",
 ];
 
@@ -244,14 +245,6 @@ async fn merge(
         .iter()
         .map(|(_, path)| dir_size(&source_instances.join(path)))
         .sum::<u64>();
-    let bar = init_loading(
-        LoadingBarType::PackImport {
-            pack_name: "Modrinth App".to_string(),
-        },
-        total.max(1) as f64,
-        "Importing from Modrinth App",
-    )
-    .await?;
     let mut plan = Vec::new();
     for (id, path) in new_instances {
         let mut target = path.clone();
@@ -266,19 +259,7 @@ async fn merge(
         }
         taken.insert(target.clone());
 
-        let from = source_instances.join(&path);
-        let to = instances_dir.join(&target);
-        if from.is_dir() {
-            let (progress, mut copied) = tokio::sync::mpsc::unbounded_channel();
-            let copy = tokio::task::spawn_blocking(move || {
-                copy_dir(&from, &to, &progress)
-            });
-            while let Some(bytes) = copied.recv().await {
-                emit_loading(&bar, bytes as f64, None)?;
-            }
-            copy.await.map_err(|e| error(e.to_string()))??;
-        }
-        plan.push((id, target));
+        plan.push((id, path, target));
     }
 
     let accounts = sqlx::query_scalar::<_, i64>(
@@ -309,7 +290,7 @@ async fn merge(
         })
         .collect::<Vec<_>>()
         .join(", ");
-    for (id, path) in &plan {
+    for (id, _, path) in &plan {
         sqlx::query(&format!(
             "INSERT INTO main.instances ({names}) SELECT {values} FROM src.instances WHERE id = ?"
         ))
@@ -367,7 +348,42 @@ async fn merge(
         .await?;
     }
 
-    tx.commit().await?;
+    let bar = init_loading(
+        LoadingBarType::PackImport {
+            pack_name: "Modrinth App".to_string(),
+        },
+        total.max(1) as f64,
+        "Importing from Modrinth App",
+    )
+    .await?;
+    let mut copied_dirs = Vec::new();
+    let finished = async {
+        for (_, path, target) in &plan {
+            let from = source_instances.join(path);
+            let to = instances_dir.join(target);
+            if !from.is_dir() {
+                continue;
+            }
+            copied_dirs.push(to.clone());
+            let (progress, mut copied) = tokio::sync::mpsc::unbounded_channel();
+            let copy = tokio::task::spawn_blocking(move || {
+                copy_dir(&from, &to, &progress)
+            });
+            while let Some(bytes) = copied.recv().await {
+                emit_loading(&bar, bytes as f64, None)?;
+            }
+            copy.await.map_err(|e| error(e.to_string()))??;
+        }
+        tx.commit().await?;
+        crate::Result::Ok(())
+    }
+    .await;
+    if let Err(err) = finished {
+        for dir in copied_dirs {
+            let _ = std::fs::remove_dir_all(dir);
+        }
+        return Err(err);
+    }
 
     Ok(ImportSummary {
         instances: plan.len(),
@@ -426,6 +442,14 @@ mod tests {
             .execute(&source)
             .await
             .unwrap();
+        sqlx::query("INSERT INTO custom_minecraft_skin_textures (texture_key, texture) VALUES ('tex', x'00')")
+            .execute(&source)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO custom_minecraft_skins (minecraft_user_uuid, texture_key, variant, cape_id) VALUES ('u1', 'tex', 'CLASSIC', NULL)")
+            .execute(&source)
+            .await
+            .unwrap();
         sqlx::query("UPDATE settings SET theme = 'light', onboarded = 1")
             .execute(&source)
             .await
@@ -472,6 +496,13 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(active, ["Alex"]);
+        let skins = sqlx::query_scalar::<_, i64>(
+            "SELECT COUNT(*) FROM custom_minecraft_skins WHERE minecraft_user_uuid = 'u1'",
+        )
+        .fetch_one(&dest)
+        .await
+        .unwrap();
+        assert_eq!(skins, 1);
         let theme =
             sqlx::query_scalar::<_, String>("SELECT theme FROM settings")
                 .fetch_one(&dest)
