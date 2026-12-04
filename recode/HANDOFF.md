@@ -67,3 +67,10 @@ For each next tag T in order: in the clone run `git fetch --depth 1 https://gith
 - Status of each patch is in TASKS.md.
 - Disk note: the sandbox has about 15 GB; `rm -rf target` between builds (check needs ~3 GB, GUI check ~4 GB).
 - Verified so far: P4 passes `cargo check -p theseus_gui` with and without `--features updater` (needs `apt-get install libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libxdo-dev`, `mkdir apps/app-frontend/dist`, and ~4 GB free disk), plus vue-tsc and prettier. P1 passes `cargo check -p theseus`, `vue-tsc --noEmit` and prettier. The offline UUID algorithm matches the known vanilla value for "Notch" (b50ad385-829d-3141-a216-7e7d7539ba7f). The Tauri crate (apps/app) is not compiled in the sandbox; its P1 change is three small lines reviewed by reading.
+
+## CurseForge (added 2026-12-03)
+- Backend lives in packages/app-lib/src/state/curseforge (client, mapping, store, content) and is exposed by api/curseforge.rs and apps/app/src/api/curseforge.rs (plugin `curseforge`).
+- A CurseForge file is installed as an untracked local file; its identity is kept in the table curseforge_installed_files keyed by the file's SHA-1. list_content reads it back (annotate_content_items), updates run through the same switch/update commands when the id starts with `curseforge:`.
+- The API key sits in app_extra_settings (key curseforge.api_key) or is compiled in from CURSEFORGE_API_KEY. All queries are runtime queries, so no .sqlx data was regenerated.
+- Update checks never block a content list: they run in the background and the answer is cached for an hour.
+- Discord presence loop (state/discord.rs) polls every 15 seconds while a game runs; the friend maker flag is app_extra_settings key discord.friend_maker, default on.

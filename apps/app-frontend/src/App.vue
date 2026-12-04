@@ -134,7 +134,10 @@ import { generateSkinPreviews } from './helpers/rendering/batch-skin-renderer'
 import { get_available_capes, get_available_skins } from './helpers/skins'
 import { AppNotificationManager } from './providers/app-notifications'
 import { AppPopupNotificationManager } from './providers/app-popup-notifications'
-import { appSettingsModalOpenProfileKey } from './providers/app-settings-modal'
+import {
+	appSettingsModalOpenCurseforgeKey,
+	appSettingsModalOpenProfileKey,
+} from './providers/app-settings-modal'
 
 const themeStore = useTheming()
 applyAccentColor()
@@ -652,6 +655,7 @@ const updateToPlayModal = ref()
 const modrinthLoginModal = ref()
 const appSettingsModal = ref()
 provide(appSettingsModalOpenProfileKey, () => appSettingsModal.value?.showProfile())
+provide(appSettingsModalOpenCurseforgeKey, () => appSettingsModal.value?.showCurseforge())
 
 watch(incompatibilityWarningModal, (modal) => {
 	if (modal) {
@@ -1285,7 +1289,11 @@ provideAppUpdateDownloadProgress(appUpdateDownload)
 				v-tooltip.right="formatMessage(commonMessages.discoverContentLabel)"
 				to="/browse/modpack"
 				:is-primary="() => route.path.startsWith('/browse') && !route.query.i"
-				:is-subpage="(route) => route.path.startsWith('/project') && !route.query.i"
+				:is-subpage="
+					(route) =>
+						(route.path.startsWith('/project') || route.path.startsWith('/curseforge')) &&
+						!route.query.i
+				"
 			>
 				<CompassIcon />
 			</NavButton>

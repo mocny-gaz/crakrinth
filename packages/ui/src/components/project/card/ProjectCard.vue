@@ -35,6 +35,7 @@
 								<div class="flex gap-2 items-center">
 									<ProjectCardTitle :title="title" compact />
 									<ProjectCardAuthor v-if="author" :author="author" />
+									<ContentSourceBadge v-if="source" :source="source" />
 									<ProjectStatusBadge v-if="status" :status="status" class="text-sm" />
 								</div>
 								<div class="m-0 font-normal line-clamp-2">
@@ -115,6 +116,7 @@
 				<div class="flex gap-2 items-center">
 					<ProjectCardTitle :title="title" />
 					<ProjectCardAuthor v-if="author" :author="author" />
+					<ContentSourceBadge v-if="source" :source="source" />
 					<ProjectStatusBadge v-if="status" :status="status" />
 				</div>
 				<div class="project-card-summary m-0 font-normal line-clamp-2">
@@ -194,7 +196,7 @@ import dayjs from 'dayjs'
 import { computed } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 
-import { AutoLink, Avatar } from '../../base'
+import { AutoLink, Avatar, ContentSourceBadge } from '../../base'
 import { SmartClickable } from '../../base/index.ts'
 import ProjectStatusBadge from '../ProjectStatusBadge.vue'
 import ServerModpackContent from '../server/ServerModpackContent.vue'
@@ -252,6 +254,8 @@ const props = defineProps<{
 	environment?: ProjectCardEnvironmentValue
 	status?: ProjectStatus
 	maxTags?: number
+	/** Shown as a badge when the project comes from somewhere other than Modrinth */
+	source?: 'modrinth' | 'curseforge'
 }>()
 
 const baseCardStyle =

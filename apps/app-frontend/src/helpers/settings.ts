@@ -85,3 +85,12 @@ export async function set(settings: AppSettings) {
 export async function cancel_directory_change(): Promise<void> {
 	return await invoke('plugin:settings|cancel_directory_change')
 }
+
+/** Whether the Discord status shows the world or server being played */
+export async function get_discord_friend_maker(): Promise<boolean> {
+	return await invoke('plugin:settings|settings_get_discord_friend_maker')
+}
+
+export async function set_discord_friend_maker(enabled: boolean): Promise<void> {
+	return await invoke('plugin:settings|settings_set_discord_friend_maker', { enabled })
+}

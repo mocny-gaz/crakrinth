@@ -43,7 +43,7 @@ Edit freely. Mark done with [x].
 - [x] Optimised Java switch in Java installations (greyed out without Modrinth App; checks the default folder and imported folders)
 - [x] Import asks what to import: everything by default, Choose what to import opens the export modpack picker
 - [x] Settings corner and every visible Modrinth App string say Crakrinth; what is left names Modrinth the service (account, API, modpack format, package scope)
-- [ ] Discord shows the name of the Discord application behind the client id, which is Modrinth's. Create a Discord application named Crakrinth and send its application id
+- [x] Discord shows the name of the Discord application behind the client id: now uses the Crakrinth application id 1577681438252212395
 - [ ] Version picker needs a second release before it lists anything else
 
 ## Review v2
@@ -62,7 +62,7 @@ Edit freely. Mark done with [x].
 - [x] Grey accent (0028), replaced by the accent color picker below
 - [x] Release notes start with Based on Modrinth App <version> and continue with recode/RELEASE_NOTES.md (0029)
 - [x] User agent stays as it is, decided
-- [ ] Discord Rich Presence name: create a Discord application named Crakrinth and send its Application ID
+- [x] Discord Rich Presence name: application id 1577681438252212395 is set in state/discord.rs. Check on Discord that the application is named Crakrinth and has the app icon uploaded
 
 ## Review v3 (crakv3_review.txt)
 - [x] Gray looked dead: Settings, Appearance has an accent color picker with a reset button, default cyan #22d3ee, text color flips to black or white by brightness, gradients follow the accent (pending patch 0031)
@@ -70,6 +70,17 @@ Edit freely. Mark done with [x].
 - [ ] Windows test: import a stock Modrinth data folder that has custom skins, restart, instances and skins are there
 - [ ] Windows test: pick an accent color, restart, it stays; reset gives cyan
 - [ ] Run cargo test -p theseus db_import on Windows (new regression test with a custom skin, not run in the sandbox)
+
+## CurseForge mods and Discord (2026-12-03)
+- [x] CurseForge as a second source of mods: Modrinth/CurseForge switch (Modrinth default) at the top of the Discover sidebar on the mods tab, also when adding mods to an instance; search text, version, loader and sort carry over
+- [x] CurseForge results use the same cards with a CurseForge badge; mod page in the app (description, files, gallery); install into an instance with required dependencies, replace a file, update one or all
+- [x] Content tab shows a source badge, CurseForge links and updates; mods of both sources can sit in one instance
+- [x] API key: Settings > CurseForge, or compiled in through the optional CURSEFORGE_API_KEY secret of the release workflow. Needs a key from console.curseforge.com, none ships with the app
+- [x] Friend maker (Settings > Behavior, on by default): the Discord status shows the singleplayer world or the multiplayer server; local network servers are never shown
+- [x] Offline and slow connections: Home no longer waits on or fails from the featured lists, library cards use cached data, and cache lookups that tolerate missing data stop waiting after 5 seconds
+- [ ] Test CurseForge with a real key on Windows: search, filters, install, deps, update, switch file, blocked mod, wrong key, no network
+- [ ] CurseForge limits: one version, one loader and one category per search; hide installed filters the loaded page only; mods only (no resource packs, shaders, modpacks); no installs into a new instance from the picker
+- [ ] Friend maker: leaving a server to the menu keeps showing the server until the next change, Minecraft does not log it
 
 ## Crystal Launcher import
 - [ ] Import all data from Crystal Launcher (instances, accounts, settings, Java paths, whatever it stores), bug proof and smooth, no errors

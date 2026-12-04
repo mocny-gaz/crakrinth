@@ -60,25 +60,27 @@ async function fetchInstances() {
 	installedModpacksFilter.value = filters.join(' AND ')
 }
 
+// The featured rows come from the network. They must never hold the page back, and being
+// offline or on a very slow connection just leaves them out.
 async function fetchFeaturedModpacks() {
-	const response = await get_search_results(
-		`?facets=[["project_type:modpack"]]&limit=10&index=follows&filters=${installedModpacksFilter.value}`,
-	)
-
-	if (response) {
-		featuredModpacks.value = response.result.hits
-	} else {
-		featuredModpacks.value = []
+	try {
+		const response = await get_search_results(
+			`?facets=[["project_type:modpack"]]&limit=10&index=follows&filters=${installedModpacksFilter.value}`,
+		)
+		featuredModpacks.value = response ? response.result.hits : []
+	} catch (error) {
+		console.warn('Could not load featured modpacks', error)
 	}
 }
 
 async function fetchFeaturedMods() {
-	const response = await get_search_results('?facets=[["project_type:mod"]]&limit=10&index=follows')
-
-	if (response) {
-		featuredMods.value = response.result.hits
-	} else {
-		featuredModpacks.value = []
+	try {
+		const response = await get_search_results(
+			'?facets=[["project_type:mod"]]&limit=10&index=follows',
+		)
+		featuredMods.value = response ? response.result.hits : []
+	} catch (error) {
+		console.warn('Could not load featured mods', error)
 	}
 }
 
@@ -87,13 +89,13 @@ async function refreshFeaturedProjects() {
 }
 
 await fetchInstances()
-await refreshFeaturedProjects()
+void refreshFeaturedProjects()
 
 useAppEvent('instance', async (event) => {
 	await fetchInstances()
 
 	if (event.event === 'created' || event.event === 'removed') {
-		await refreshFeaturedProjects()
+		void refreshFeaturedProjects()
 	}
 })
 </script>

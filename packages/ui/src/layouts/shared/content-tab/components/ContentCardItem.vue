@@ -20,6 +20,7 @@ import BulletDivider from '#ui/components/base/BulletDivider.vue'
 import type { OverflowMenuOption } from '#ui/components/base/buttons'
 import { IconButton, TeleportOverflowMenu } from '#ui/components/base/buttons'
 import Checkbox from '#ui/components/base/Checkbox.vue'
+import ContentSourceBadge from '#ui/components/base/ContentSourceBadge.vue'
 import ProgressSpinner from '#ui/components/base/ProgressSpinner.vue'
 import Toggle from '#ui/components/base/Toggle.vue'
 import { defineMessages, useVIntl } from '#ui/composables/i18n'
@@ -53,6 +54,7 @@ const messages = defineMessages({
 
 interface Props {
 	project: ContentCardProject
+	platform?: 'modrinth' | 'curseforge' | null
 	projectLink?: string | RouteLocationRaw
 	version?: ContentCardVersion
 	versionLink?: string | RouteLocationRaw
@@ -80,6 +82,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
+	platform: undefined,
 	projectLink: undefined,
 	version: undefined,
 	versionLink: undefined,
@@ -215,6 +218,7 @@ const installTooltip = computed(() => {
 							{{ project.title }}
 						</AutoLink>
 						<slot name="title-badges" />
+						<ContentSourceBadge v-if="platform" :source="platform" />
 						<span
 							v-if="isClientOnly"
 							v-tooltip="formatMessage(clientWarningMessage)"

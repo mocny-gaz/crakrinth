@@ -230,6 +230,24 @@ pub(crate) async fn switch_project_version_with_dependencies(
     version_id: &str,
     state: &State,
 ) -> crate::Result<String> {
+    if crate::state::curseforge::is_prefixed_id(version_id) {
+        let file_id = crate::state::curseforge::parse_prefixed_id(version_id)
+            .ok_or_else(|| {
+            crate::ErrorKind::InputError(format!(
+                "Unknown CurseForge file {version_id}"
+            ))
+        })?;
+        let client = crate::state::curseforge::client(&state.pool).await?;
+        return crate::state::curseforge::switch_file(
+            instance_id,
+            &client,
+            project_path,
+            file_id,
+            state,
+        )
+        .await;
+    }
+
     let version = CachedEntry::get_version(
         version_id,
         Some(CacheBehaviour::MustRevalidate),

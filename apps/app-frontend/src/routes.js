@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
 import * as Pages from '@/pages'
+import CurseforgeProject from '@/pages/curseforge/Index.vue'
 import * as Instance from '@/pages/instance'
 import * as Library from '@/pages/library'
 import * as Project from '@/pages/project'
@@ -69,6 +70,11 @@ export default new createRouter({
 				const rest = to.params.rest ? `/${[].concat(to.params.rest).join('/')}` : ''
 				return `/project/${to.params.id}${rest}${to.hash}`
 			},
+		},
+		{
+			path: '/curseforge/:id',
+			name: 'CurseforgeProject',
+			component: CurseforgeProject,
 		},
 		{
 			path: '/project/:id',

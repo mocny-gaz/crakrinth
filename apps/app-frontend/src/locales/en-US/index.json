@@ -278,6 +278,12 @@
   "app.behavior-settings.discord-rich-presence.title": {
     "message": "Discord Rich Presence"
   },
+  "app.behavior-settings.friend-maker.description": {
+    "message": "Show the singleplayer world or the multiplayer server you are on in your Discord activity, so friends can see where to find you. Servers on a local network are never shown. Needs Discord Rich Presence."
+  },
+  "app.behavior-settings.friend-maker.title": {
+    "message": "Friend maker"
+  },
   "app.behavior-settings.startup-and-navigation.title": {
     "message": "Startup and navigation"
   },
@@ -302,8 +308,23 @@
   "app.browse.back-to-instance": {
     "message": "Back to instance"
   },
+  "app.browse.content-from-curseforge": {
+    "message": "Content from CurseForge"
+  },
   "app.browse.content-from-modrinth": {
     "message": "Content from Modrinth"
+  },
+  "app.browse.curseforge.distribution-blocked": {
+    "message": "The author only allows downloads from CurseForge. Open the page to download it there."
+  },
+  "app.browse.curseforge.download-on-curseforge": {
+    "message": "Download on CurseForge"
+  },
+  "app.browse.curseforge.open": {
+    "message": "Open on CurseForge"
+  },
+  "app.browse.curseforge.single-filter": {
+    "message": "CurseForge filters by one version, one loader and one category at a time. Only the first of each is used."
   },
   "app.browse.discover-project-type": {
     "message": "Discover {projectType}"
@@ -323,8 +344,134 @@
   "app.browse.server.installing": {
     "message": "Installing"
   },
+  "app.browse.source.add-key": {
+    "message": "Add API key"
+  },
+  "app.browse.source.label": {
+    "message": "Source"
+  },
+  "app.browse.source.needs-key": {
+    "message": "CurseForge needs an API key before it can be searched."
+  },
+  "app.browse.source.open-settings": {
+    "message": "CurseForge settings"
+  },
   "app.content-install.no-compatible-versions": {
     "message": "No available versions match {compatibilityLabel}. Select a version to install anyway. Dependencies will not be installed automatically."
+  },
+  "app.curseforge.install-modal.file-hint": {
+    "message": "Installing {file}"
+  },
+  "app.curseforge.install-modal.header": {
+    "message": "Add {name} to an instance"
+  },
+  "app.curseforge.install-modal.install": {
+    "message": "Install"
+  },
+  "app.curseforge.install-modal.installed": {
+    "message": "Installed"
+  },
+  "app.curseforge.install-modal.loader-mismatch": {
+    "message": "Not available for this loader"
+  },
+  "app.curseforge.install-modal.loading": {
+    "message": "Loading instances"
+  },
+  "app.curseforge.install-modal.no-instances": {
+    "message": "You have no instances yet. Create one first."
+  },
+  "app.curseforge.install-modal.no-loader": {
+    "message": "Needs a mod loader"
+  },
+  "app.curseforge.install-modal.switch": {
+    "message": "Switch"
+  },
+  "app.curseforge.install-modal.version-mismatch": {
+    "message": "Not available for this Minecraft version"
+  },
+  "app.curseforge.install.dependencies-installed": {
+    "message": "Also installed: {names}."
+  },
+  "app.curseforge.install.dependencies-skipped": {
+    "message": "Not installed: {items}."
+  },
+  "app.curseforge.install.failed": {
+    "message": "Could not install {name}"
+  },
+  "app.curseforge.install.possible-duplicate": {
+    "message": "A mod with a similar name may already be in this instance. Two copies of a mod can stop the game from starting, so check the content list."
+  },
+  "app.curseforge.install.success": {
+    "message": "Installed {name}"
+  },
+  "app.curseforge.page.add-to-instance": {
+    "message": "Add to an instance"
+  },
+  "app.curseforge.page.back": {
+    "message": "Back"
+  },
+  "app.curseforge.page.back-to-instance": {
+    "message": "Back to instance"
+  },
+  "app.curseforge.page.download-on-curseforge": {
+    "message": "Download on CurseForge"
+  },
+  "app.curseforge.page.downloads": {
+    "message": "{count} downloads"
+  },
+  "app.curseforge.page.files.install-anyway": {
+    "message": "Install anyway"
+  },
+  "app.curseforge.page.files.loading": {
+    "message": "Loading files"
+  },
+  "app.curseforge.page.files.none": {
+    "message": "No files match this instance."
+  },
+  "app.curseforge.page.files.only-compatible": {
+    "message": "Only files for {instance}"
+  },
+  "app.curseforge.page.files.switch": {
+    "message": "Switch to this file"
+  },
+  "app.curseforge.page.files.unavailable": {
+    "message": "Not downloadable here"
+  },
+  "app.curseforge.page.install": {
+    "message": "Install"
+  },
+  "app.curseforge.page.installed": {
+    "message": "Installed"
+  },
+  "app.curseforge.page.links.issues": {
+    "message": "Issues"
+  },
+  "app.curseforge.page.links.source": {
+    "message": "Source"
+  },
+  "app.curseforge.page.links.wiki": {
+    "message": "Wiki"
+  },
+  "app.curseforge.page.not-found": {
+    "message": "This CurseForge project could not be found."
+  },
+  "app.curseforge.page.restricted": {
+    "message": "The author only allows downloads from CurseForge. Download it there and add the file to an instance by hand."
+  },
+  "app.curseforge.page.tab.description": {
+    "message": "Description"
+  },
+  "app.curseforge.page.tab.files": {
+    "message": "Files"
+  },
+  "app.curseforge.page.tab.gallery": {
+    "message": "Gallery"
+  },
+  "app.curseforge.page.updated": {
+    "message": "Updated {time}"
+  },
+  "app.curseforge.page.view-on-curseforge": {
+    "message": "View on CurseForge"
   },
   "app.export-modal.description-placeholder": {
     "message": "Enter modpack description..."
@@ -938,6 +1085,42 @@
   "app.settings.based-on": {
     "message": "Based on Modrinth App {version}"
   },
+  "app.settings.curseforge.description": {
+    "message": "CurseForge only lets apps search and download mods with an API key. The key stays on this computer and is only sent to CurseForge."
+  },
+  "app.settings.curseforge.get-key": {
+    "message": "Get a free key"
+  },
+  "app.settings.curseforge.placeholder": {
+    "message": "Paste your API key"
+  },
+  "app.settings.curseforge.remove": {
+    "message": "Remove saved key"
+  },
+  "app.settings.curseforge.removed": {
+    "message": "CurseForge key removed"
+  },
+  "app.settings.curseforge.save": {
+    "message": "Save key"
+  },
+  "app.settings.curseforge.save-failed": {
+    "message": "Could not save the key"
+  },
+  "app.settings.curseforge.saved": {
+    "message": "CurseForge key saved"
+  },
+  "app.settings.curseforge.status.build": {
+    "message": "Using the key that came with this version of the app."
+  },
+  "app.settings.curseforge.status.none": {
+    "message": "No key yet. CurseForge stays unavailable until you add one."
+  },
+  "app.settings.curseforge.status.user": {
+    "message": "Using the key you saved."
+  },
+  "app.settings.curseforge.title": {
+    "message": "CurseForge API key"
+  },
   "app.settings.default-instance-options.environment-variables.description": {
     "message": "Environment variables set when launching an instance."
   },
@@ -1114,6 +1297,9 @@
   },
   "app.settings.tabs.behavior": {
     "message": "Behavior"
+  },
+  "app.settings.tabs.curseforge": {
+    "message": "CurseForge"
   },
   "app.settings.tabs.default-instance-options": {
     "message": "Default game options"

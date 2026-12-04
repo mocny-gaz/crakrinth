@@ -68,6 +68,42 @@ pub(crate) async fn update_project(
     project_path: &str,
     state: &State,
 ) -> crate::Result<String> {
+    if crate::state::curseforge::is_curseforge_file(
+        instance_id,
+        project_path,
+        state,
+    )
+    .await?
+    {
+        let client = crate::state::curseforge::client(&state.pool).await?;
+        crate::state::curseforge::refresh_updates(
+            instance_id,
+            &client,
+            true,
+            state,
+        )
+        .await?;
+        let file_id = crate::state::curseforge::update_for_path(
+            instance_id,
+            project_path,
+            state,
+        )
+        .await?
+        .ok_or_else(|| {
+            crate::ErrorKind::InputError(
+                "This project cannot be updated!".to_string(),
+            )
+        })?;
+        return crate::state::curseforge::switch_file(
+            instance_id,
+            &client,
+            project_path,
+            file_id,
+            state,
+        )
+        .await;
+    }
+
     let updates = check_content_updates(
         instance_id,
         Some(CacheBehaviour::MustRevalidate),
@@ -193,6 +229,15 @@ pub(crate) async fn update_all_projects(
                 .await?;
             }
         }
+    }
+
+    if let Some(client) =
+        crate::state::curseforge::client_if_configured(&state.pool).await
+    {
+        changed.extend(
+            crate::state::curseforge::update_all(instance_id, &client, state)
+                .await?,
+        );
     }
 
     Ok(changed)

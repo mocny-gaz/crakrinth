@@ -25,7 +25,7 @@ watchEffect(async () => {
 	}
 
 	try {
-		const projects = await get_project_v3_many(projectIds, 'must_revalidate')
+		const projects = await get_project_v3_many(projectIds)
 		serverProjectIds.value = new Set(
 			projects.filter((p) => p?.minecraft_server != null).map((p) => p.id),
 		)

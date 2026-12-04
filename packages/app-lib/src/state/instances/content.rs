@@ -22,6 +22,17 @@ pub struct ContentItem {
     pub date_added: Option<String>,
     pub source_kind: Option<ContentSourceKind>,
     pub embedded_metadata: Option<EmbeddedContentMetadata>,
+    /// Where the project metadata comes from. `None` for files that are not
+    /// linked to any platform.
+    #[serde(default)]
+    pub platform: Option<ContentPlatform>,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum ContentPlatform {
+    Modrinth,
+    Curseforge,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone, Default)]

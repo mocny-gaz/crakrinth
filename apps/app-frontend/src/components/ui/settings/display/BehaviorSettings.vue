@@ -2,12 +2,31 @@
 import { Chips, defineMessages, Toggle, useVIntl } from '@modrinth/ui'
 import { ref, watch } from 'vue'
 
-import { get, set } from '@/helpers/settings.ts'
+import { get, get_discord_friend_maker, set, set_discord_friend_maker } from '@/helpers/settings.ts'
 import { useTheming } from '@/store/state'
 import type { FeatureFlag } from '@/store/theme.ts'
 
 const themeStore = useTheming()
 const { formatMessage } = useVIntl()
+
+// On unless the user turned it off
+const friendMaker = ref(true)
+get_discord_friend_maker()
+	.then((enabled) => {
+		friendMaker.value = enabled
+	})
+	.catch((error) => console.warn('Could not read the friend maker setting', error))
+
+async function updateFriendMaker(enabled: boolean) {
+	const previous = friendMaker.value
+	friendMaker.value = enabled
+	try {
+		await set_discord_friend_maker(enabled)
+	} catch (error) {
+		friendMaker.value = previous
+		console.warn('Could not save the friend maker setting', error)
+	}
+}
 
 const worldsInHomeFlag: FeatureFlag = 'worlds_in_home'
 const skipNonEssentialWarningsFlag: FeatureFlag = 'skip_non_essential_warnings'
@@ -26,6 +45,15 @@ const messages = defineMessages({
 		id: 'app.behavior-settings.discord-rich-presence.description',
 		defaultMessage:
 			'Show Crakrinth as your current activity on Discord. This does not affect Rich Presence added to instances by mods. Requires an app restart.',
+	},
+	friendMakerTitle: {
+		id: 'app.behavior-settings.friend-maker.title',
+		defaultMessage: 'Friend maker',
+	},
+	friendMakerDescription: {
+		id: 'app.behavior-settings.friend-maker.description',
+		defaultMessage:
+			'Show the singleplayer world or the multiplayer server you are on in your Discord activity, so friends can see where to find you. Servers on a local network are never shown. Needs Discord Rich Presence.',
 	},
 	startupAndNavigationTitle: {
 		id: 'app.behavior-settings.startup-and-navigation.title',
@@ -178,6 +206,23 @@ watch(
 					</p>
 				</div>
 				<Toggle id="discord-rpc" v-model="settings.discord_rpc" />
+			</div>
+
+			<div class="flex items-center justify-between gap-4">
+				<div>
+					<h3 class="m-0 text-lg font-semibold text-contrast">
+						{{ formatMessage(messages.friendMakerTitle) }}
+					</h3>
+					<p class="m-0 mt-1">
+						{{ formatMessage(messages.friendMakerDescription) }}
+					</p>
+				</div>
+				<Toggle
+					id="discord-friend-maker"
+					:model-value="friendMaker"
+					:disabled="!settings.discord_rpc"
+					@update:model-value="updateFriendMaker"
+				/>
 			</div>
 
 			<div class="flex items-center justify-between gap-4">

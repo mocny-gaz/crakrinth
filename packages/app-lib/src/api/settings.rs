@@ -40,3 +40,28 @@ pub async fn cancel_directory_change(
 
     Ok(())
 }
+
+/// Whether the Discord status shows the world or server being played
+#[tracing::instrument]
+pub async fn get_discord_friend_maker() -> crate::Result<bool> {
+    let state = crate::State::get().await?;
+    crate::state::extra_settings::get_bool(
+        &state.pool,
+        crate::state::extra_settings::DISCORD_FRIEND_MAKER,
+        true,
+    )
+    .await
+}
+
+#[tracing::instrument]
+pub async fn set_discord_friend_maker(enabled: bool) -> crate::Result<()> {
+    let state = crate::State::get().await?;
+    crate::state::extra_settings::set_bool(
+        &state.pool,
+        crate::state::extra_settings::DISCORD_FRIEND_MAKER,
+        enabled,
+    )
+    .await?;
+    crate::state::wake_presence_refresh();
+    Ok(())
+}

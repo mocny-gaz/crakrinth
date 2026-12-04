@@ -711,6 +711,8 @@ impl Process {
             return Ok(());
         };
 
+        crate::state::note_server_join(instance_id, host, port);
+
         let state = crate::State::get().await?;
         crate::state::server_join_log::JoinLogEntry {
             instance_id: instance_id.to_owned(),

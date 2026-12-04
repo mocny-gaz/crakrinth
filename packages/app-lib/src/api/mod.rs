@@ -1,6 +1,7 @@
 //! API for interacting with Theseus
 pub mod app_import;
 pub mod cache;
+pub mod curseforge;
 pub mod friends;
 pub mod handler;
 pub mod instance;

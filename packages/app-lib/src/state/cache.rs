@@ -863,6 +863,10 @@ impl CacheValue {
     }
 }
 
+/// Longest a lookup that tolerates missing data waits on the network
+const NETWORK_WAIT_LIMIT: std::time::Duration =
+    std::time::Duration::from_secs(5);
+
 #[derive(
     Deserialize, Serialize, PartialEq, Eq, Debug, Copy, Clone, Default,
 )]
@@ -1111,13 +1115,28 @@ impl CachedEntry {
         }
 
         if !remaining_keys.is_empty() {
-            let res = Self::fetch_many(
+            let fetch = Self::fetch_many(
                 type_,
                 remaining_keys.clone(),
                 fetch_semaphore,
                 pool,
-            )
-            .await;
+            );
+            // A very slow connection looks like a request that never ends. Callers that
+            // accept missing data do not wait for it: after a few seconds the keys are
+            // fetched in the background and the caller carries on without them.
+            let res = if cache_behaviour
+                == CacheBehaviour::StaleWhileRevalidateSkipOffline
+            {
+                match tokio::time::timeout(NETWORK_WAIT_LIMIT, fetch).await {
+                    Ok(res) => res,
+                    Err(_) => Err(crate::ErrorKind::OtherError(
+                        "Timed out waiting for the network".to_string(),
+                    )
+                    .as_error()),
+                }
+            } else {
+                fetch.await
+            };
 
             if res.is_err()
                 && cache_behaviour

@@ -251,7 +251,27 @@ fn main() {
                     .commands(&[
                         "settings_get",
                         "settings_set",
+                        "settings_get_discord_friend_maker",
+                        "settings_set_discord_friend_maker",
                         "cancel_directory_change",
+                    ])
+                    .default_permission(
+                        DefaultPermissionRule::AllowAllCommands,
+                    ),
+            )
+            .plugin(
+                "curseforge",
+                InlinedPlugin::new()
+                    .commands(&[
+                        "curseforge_key_status",
+                        "curseforge_set_api_key",
+                        "curseforge_search",
+                        "curseforge_categories",
+                        "curseforge_get_project",
+                        "curseforge_get_description",
+                        "curseforge_get_files",
+                        "curseforge_installed_mod_ids",
+                        "curseforge_install",
                     ])
                     .default_permission(
                         DefaultPermissionRule::AllowAllCommands,

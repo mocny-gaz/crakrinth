@@ -15,6 +15,8 @@ pub use self::dirs::*;
 mod instance_types;
 pub use self::instance_types::*;
 
+pub(crate) mod curseforge;
+pub(crate) mod extra_settings;
 pub(crate) mod instances;
 pub use self::instances::*;
 
@@ -155,6 +157,8 @@ impl State {
             if let Err(e) = crate::api::instance::migrate_legacy_icons().await {
                 tracing::error!("Error migrating legacy instance icons: {e}");
             }
+
+            spawn_presence_loop();
 
             let res = tokio::try_join!(
                 state.discord_rpc.clear_to_default(true),

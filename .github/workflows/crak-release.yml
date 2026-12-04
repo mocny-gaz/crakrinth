@@ -3,6 +3,9 @@
 #   1. pnpm --filter=@modrinth/app exec tauri signer generate -w crak.key
 #   2. Repo secret TAURI_PRIVATE_KEY = contents of crak.key, TAURI_KEY_PASSWORD = its password
 #   3. Repo variable UPDATER_PUBKEY = contents of crak.key.pub
+#   4. Optional: repo secret CURSEFORGE_API_KEY, a key from console.curseforge.com. It is
+#      compiled into the app, so everyone who downloads it can read it. Leave it out and
+#      each user adds their own key in Settings > CurseForge.
 name: Release
 on:
   push:
@@ -26,6 +29,7 @@ jobs:
       TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_PRIVATE_KEY }}
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_KEY_PASSWORD }}
       GH_TOKEN: ${{ github.token }}
+      CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
     steps:
       - uses: actions/checkout@v4
         with:

@@ -219,6 +219,18 @@ const messages = defineMessages({
 
 let savedModalState: ManagedContentModalState | null = null
 
+function isCurseforgeItem(item: ContentItem): boolean {
+	return item.platform === 'curseforge'
+}
+
+function contentItemUrl(item: ContentItem): string | null {
+	const slug = item.project?.slug
+	if (!slug) return null
+	return isCurseforgeItem(item)
+		? `https://www.curseforge.com/minecraft/mc-mods/${slug}`
+		: `https://modrinth.com/${item.project_type}/${slug}`
+}
+
 function contentOwnerLink(owner: ContentOwner): NonNullable<ContentOwner['link']> {
 	if (owner.type === 'user') return `/user/${encodeURIComponent(owner.id)}`
 	return () => {
@@ -261,6 +273,8 @@ const contentQuery = useQuery(
 )
 const loading = ref(contentQuery.data.value === undefined)
 const projects = ref<ContentItem[]>([])
+// With more than one source in the list every row says where it is from
+const showSourceBadges = computed(() => projects.value.some(isCurseforgeItem))
 
 const installingBuffer = ref<ContentItem[]>([])
 const handledInstallRevision = ref(0)
@@ -1031,6 +1045,12 @@ async function handleUpdate(id: string) {
 	if (!item || item.locked || !canUpdateProject(item) || !item.project?.id || !item.version?.id)
 		return
 
+	// The changelog picker reads Modrinth versions. A CurseForge mod goes straight to its newest file.
+	if (isCurseforgeItem(item)) {
+		await updateProject(item)
+		return
+	}
+
 	const requestId = beginUpdateRequest()
 	const itemId = getContentItemId(item)
 
@@ -1455,18 +1475,16 @@ async function handleShareItems(
 			break
 		case 'urls':
 			text = source
-				.filter((x) => x.project?.slug)
-				.map((x) => `https://modrinth.com/${x.project_type}/${x.project?.slug}`)
+				.map(contentItemUrl)
+				.filter((url): url is string => !!url)
 				.join('\n')
 			break
 		case 'markdown':
 			text = source
 				.map((x) => {
 					const name = x.project?.title ?? x.file_name
-					if (x.project?.slug) {
-						return `[${name}](https://modrinth.com/${x.project_type}/${x.project.slug})`
-					}
-					return name
+					const url = contentItemUrl(x)
+					return url ? `[${name}](${url})` : name
 				})
 				.join('\n')
 			break
@@ -1484,15 +1502,14 @@ function getOverflowOptions(item: ContentItem): OverflowMenuOption[] {
 		action: () => highlightModInInstance(instance.value.id, item.file_path),
 	})
 
-	if (item.project?.slug) {
+	const itemUrl = contentItemUrl(item)
+	if (itemUrl) {
 		options.push({
 			id: 'copy-link',
 			label: formatMessage(commonMessages.copyLinkButton),
 			icon: ClipboardCopyIcon,
 			action: async () => {
-				await navigator.clipboard.writeText(
-					`https://modrinth.com/${item.project_type}/${item.project?.slug}`,
-				)
+				await navigator.clipboard.writeText(itemUrl)
 			},
 		})
 	}
@@ -1642,8 +1659,14 @@ provideContentManager({
 			title: item.embedded_metadata?.name ?? item.file_name.replace('.disabled', ''),
 			icon_url: item.embedded_metadata?.icon_url ?? null,
 		},
+		platform: showSourceBadges.value || isCurseforgeItem(item) ? item.platform : undefined,
 		projectLink: item.project?.id
-			? { path: `/project/${item.project.id}`, query: { i: instancePage.instanceId.value } }
+			? {
+					path: isCurseforgeItem(item)
+						? `/curseforge/${item.project.id.replace('curseforge:', '')}`
+						: `/project/${item.project.id}`,
+					query: { i: instancePage.instanceId.value },
+				}
 			: undefined,
 		version: item.version ?? {
 			id: item.file_name,
@@ -1651,7 +1674,7 @@ provideContentManager({
 			file_name: item.file_name,
 		},
 		versionLink:
-			item.project?.id && item.version?.id
+			item.project?.id && item.version?.id && !isCurseforgeItem(item)
 				? {
 						path: `/project/${item.project.id}/version/${item.version.id}`,
 						query: { i: instancePage.instanceId.value },
@@ -1660,7 +1683,8 @@ provideContentManager({
 		owner: item.owner
 			? {
 					...item.owner,
-					link: contentOwnerLink(item.owner),
+					// CurseForge authors have no page in this app
+					link: isCurseforgeItem(item) ? undefined : contentOwnerLink(item.owner),
 				}
 			: undefined,
 		external: item.external ?? !item.project,
@@ -1668,7 +1692,12 @@ provideContentManager({
 		locked: item.locked,
 		installing: item.installing,
 		hideDelete: !canDeleteContent(item),
-		hideSwitchVersion: !canChangeContentVersion(item) || !item.project?.id || !item.version?.id,
+		// CurseForge files are switched from the files list of the mod's page
+		hideSwitchVersion:
+			!canChangeContentVersion(item) ||
+			!item.project?.id ||
+			!item.version?.id ||
+			isCurseforgeItem(item),
 		hasUpdate: canUpdateProject(item) && !item.locked,
 	}),
 	showSharedContentFilter,
