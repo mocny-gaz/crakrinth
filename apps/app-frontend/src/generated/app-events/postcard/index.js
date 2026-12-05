@@ -795,6 +795,10 @@ function deserialize_IMPORT_LAUNCHER_TYPE(d) {
         };
     case 5:
         return {
+            tag: "Crystal"
+        };
+    case 6:
+        return {
             tag: "Unknown"
         };
     default:

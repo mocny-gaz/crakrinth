@@ -18,6 +18,7 @@ use crate::{
 };
 
 pub mod atlauncher;
+pub mod crystal;
 pub mod curseforge;
 pub mod gdlauncher;
 pub mod mmc;
@@ -33,6 +34,7 @@ pub enum ImportLauncherType {
     ATLauncher,
     GDLauncher,
     Curseforge,
+    Crystal,
     #[serde(other)]
     Unknown,
 }
@@ -45,6 +47,7 @@ impl fmt::Display for ImportLauncherType {
             ImportLauncherType::ATLauncher => write!(f, "ATLauncher"),
             ImportLauncherType::GDLauncher => write!(f, "GDLauncher"),
             ImportLauncherType::Curseforge => write!(f, "Curseforge"),
+            ImportLauncherType::Crystal => write!(f, "Crystal Launcher"),
             ImportLauncherType::Unknown => write!(f, "Unknown"),
         }
     }
@@ -57,9 +60,9 @@ pub async fn get_importable_instances(
 ) -> crate::Result<Vec<String>> {
     // Some launchers have a different folder structure for instances
     let instances_subfolder = match launcher_type {
-        ImportLauncherType::GDLauncher | ImportLauncherType::ATLauncher => {
-            "instances".to_string()
-        }
+        ImportLauncherType::GDLauncher
+        | ImportLauncherType::ATLauncher
+        | ImportLauncherType::Crystal => "instances".to_string(),
         ImportLauncherType::Curseforge => "Instances".to_string(),
         ImportLauncherType::MultiMC => {
             mmc::get_instances_subpath(base_path.clone().join("multimc.cfg"))
@@ -78,6 +81,7 @@ pub async fn get_importable_instances(
                 ImportLauncherType::ATLauncher,
                 ImportLauncherType::GDLauncher,
                 ImportLauncherType::Curseforge,
+                ImportLauncherType::Crystal,
             ];
             for lt in types {
                 if let Ok(instances) =
@@ -186,6 +190,15 @@ async fn import_instance_inner(
             )
             .await
         }
+        ImportLauncherType::Crystal => {
+            crystal::import_crystal(
+                base_path.join("instances").join(instance_folder), // path to the instance in the Crystal Launcher folder
+                instance_id,
+                reporter.clone(),
+                details.clone(),
+            )
+            .await
+        }
         ImportLauncherType::Unknown => {
             let types = [
                 ImportLauncherType::MultiMC,
@@ -193,6 +206,7 @@ async fn import_instance_inner(
                 ImportLauncherType::ATLauncher,
                 ImportLauncherType::GDLauncher,
                 ImportLauncherType::Curseforge,
+                ImportLauncherType::Crystal,
             ];
             let mut matched = false;
             for lt in types {
@@ -264,6 +278,7 @@ pub fn get_default_launcher_path(
             }
             Some(dirs::document_dir()?.join("curseforge").join("minecraft"))
         }
+        ImportLauncherType::Crystal => return crystal::default_path(),
         ImportLauncherType::Unknown => None,
     };
     let path = path?;
@@ -337,6 +352,9 @@ pub async fn is_valid_importable_instance(
         }
         ImportLauncherType::Curseforge => {
             curseforge::is_valid_curseforge(instance_path).await
+        }
+        ImportLauncherType::Crystal => {
+            crystal::is_valid_crystal(instance_path).await
         }
         ImportLauncherType::Unknown => false,
     }
