@@ -83,10 +83,16 @@ Edit freely. Mark done with [x].
 - [ ] Friend maker: leaving a server to the menu keeps showing the server until the next change, Minecraft does not log it
 
 ## New requests (2026-12-04)
-- [ ] Export the Crakrinth app settings for sharing: one file that can be imported on another computer. Include theme and accent color, behavior toggles (Discord, friend maker), default instance settings, Java arguments and memory, feature flags. Leave out accounts, tokens, the CurseForge API key and local paths. Show what is in the file before it is imported
+- [x] Export the Crakrinth app settings for sharing (Settings > Share settings, written and tested, needs a click test on Windows): one file that can be imported on another computer. Include theme and accent color, behavior toggles (Discord, friend maker), default instance settings, Java arguments and memory, feature flags. Leave out accounts, tokens, the CurseForge API key and local paths. Show what is in the file before it is imported
 - [ ] Debloat, fewer processes: count what runs (the app, the WebView2 processes, helper threads and timers), then cut what is not needed: background polling and sockets that run without a reason, unused plugins and features, duplicate watchers. Measure before and after in Task Manager
 - [ ] Optimise, faster clicks and load speeds: find the slow pages and clicks first (profile startup, route changes, the content tab, Browse), then remove blocking awaits, lazy load routes and modals, defer heavy queries, check list rendering and the SQLite queries. Measure before and after
 - [ ] Decide: how updates should work (see the explanation in chat). Current way is the signed Tauri updater with a full installer. Option: update only the web part (like Vencord updates its bundle) and keep full installers for Rust changes
+
+## Release preparation (2026-12-04)
+- [x] recode/RELEASE_NOTES.md lists everything since the Modrinth App; recode/RELEASING.md has the steps for a release
+- [x] recode/tools/modrinth_publish.py uploads a GitHub release to Modrinth (12 tests, dry run included)
+- [ ] avd.py option 6: the file was not in the repository or the sandbox, so it could not be edited. The hook that makes option 6 publish to Modrinth is in recode/RELEASING.md. Send avd.py to have it edited directly
+- [ ] Decide the Modrinth project slug, loaders and game versions for the upload, and whether a launcher is allowed on Modrinth
 
 ## Crystal Launcher import
 - [x] Instance importer for Crystal Launcher is written and wired in (packages/app-lib/src/api/pack/import/crystal.rs, launcher type Crystal in the import dialog): finds %APPDATA%\Crystal-Launcher, lists instances\*\.minecraft, reads the Minecraft version and loader from versions\<id>\<id>.json, copies mods, config, saves, resource packs, shader packs and options, skips caches, libraries and logs, then installs the game. 11 tests pass. Not tested on a real Crystal Launcher install, so the folder name and layout are still an assumption

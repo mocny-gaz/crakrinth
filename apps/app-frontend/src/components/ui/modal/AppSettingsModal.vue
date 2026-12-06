@@ -10,6 +10,7 @@ import {
 	LanguagesIcon,
 	PaintbrushIcon,
 	Settings2Icon,
+	ShareIcon,
 	ShieldIcon,
 	ToggleRightIcon,
 	UserIcon,
@@ -37,6 +38,7 @@ import BehaviorSettings from '@/components/ui/settings/display/BehaviorSettings.
 import FeatureFlagSettings from '@/components/ui/settings/display/FeatureFlagSettings.vue'
 import ImportSettings from '@/components/ui/settings/display/ImportSettings.vue'
 import LanguageSettings from '@/components/ui/settings/display/LanguageSettings.vue'
+import ShareSettings from '@/components/ui/settings/display/ShareSettings.vue'
 import UpdateSettings from '@/components/ui/settings/display/UpdateSettings.vue'
 import CurseforgeSettings from '@/components/ui/settings/instances/CurseforgeSettings.vue'
 import DefaultInstanceSettings from '@/components/ui/settings/instances/DefaultInstanceSettings.vue'
@@ -118,6 +120,15 @@ const tabs = [
 		category: tabCategories.display,
 		icon: FolderOpenIcon,
 		content: ImportSettings,
+	},
+	{
+		name: defineMessage({
+			id: 'app.settings.tabs.share-settings',
+			defaultMessage: 'Share settings',
+		}),
+		category: tabCategories.display,
+		icon: ShareIcon,
+		content: ShareSettings,
 	},
 	{
 		name: defineMessage({

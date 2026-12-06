@@ -94,3 +94,39 @@ export async function get_discord_friend_maker(): Promise<boolean> {
 export async function set_discord_friend_maker(enabled: boolean): Promise<void> {
 	return await invoke('plugin:settings|settings_set_discord_friend_maker', { enabled })
 }
+
+export type SharedSettingsGroup = 'appearance' | 'behavior' | 'game' | 'performance' | 'features'
+
+/** Settings the frontend keeps itself, passed along with an export and handed back by an import */
+export interface SharedUiSettings {
+	accent_color: string | null
+	modrinth_account_enabled: boolean | null
+}
+
+export interface SharedSettingsPreview {
+	app_version: string
+	exported_at: string
+	groups: SharedSettingsGroup[]
+	notes: string[]
+}
+
+export interface SharedSettingsOutcome {
+	applied_groups: SharedSettingsGroup[]
+	ui: SharedUiSettings
+	notes: string[]
+}
+
+export async function export_shared_settings(path: string, ui: SharedUiSettings): Promise<void> {
+	return await invoke('plugin:settings|settings_export_shared', { path, ui })
+}
+
+export async function preview_shared_settings(path: string): Promise<SharedSettingsPreview> {
+	return await invoke('plugin:settings|settings_preview_shared', { path })
+}
+
+export async function import_shared_settings(
+	path: string,
+	groups: SharedSettingsGroup[],
+): Promise<SharedSettingsOutcome> {
+	return await invoke('plugin:settings|settings_import_shared', { path, groups })
+}

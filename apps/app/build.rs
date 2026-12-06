@@ -253,6 +253,9 @@ fn main() {
                         "settings_set",
                         "settings_get_discord_friend_maker",
                         "settings_set_discord_friend_maker",
+                        "settings_export_shared",
+                        "settings_preview_shared",
+                        "settings_import_shared",
                         "cancel_directory_change",
                     ])
                     .default_permission(

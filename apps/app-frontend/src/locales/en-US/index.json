@@ -1319,8 +1319,77 @@
   "app.settings.tabs.resource-management": {
     "message": "Resource management"
   },
+  "app.settings.tabs.share-settings": {
+    "message": "Share settings"
+  },
   "app.settings.tabs.updates": {
     "message": "Updates"
+  },
+  "app.share-settings.export.button": {
+    "message": "Export to a file"
+  },
+  "app.share-settings.export.description": {
+    "message": "Saves your preferences to a file you can share or keep as a backup. Accounts, keys, folders, launch hooks and environment variables are never included."
+  },
+  "app.share-settings.export.done": {
+    "message": "Settings exported"
+  },
+  "app.share-settings.export.failed": {
+    "message": "Could not export the settings"
+  },
+  "app.share-settings.export.title": {
+    "message": "Export settings"
+  },
+  "app.share-settings.filter": {
+    "message": "Crakrinth settings"
+  },
+  "app.share-settings.group.appearance": {
+    "message": "Appearance: theme, language, accent color"
+  },
+  "app.share-settings.group.behavior": {
+    "message": "Behavior: start page, sidebar, window, Discord status, updates"
+  },
+  "app.share-settings.group.features": {
+    "message": "Features: experimental options, developer mode, Modrinth sign in"
+  },
+  "app.share-settings.group.game": {
+    "message": "Game: memory, launch arguments, resolution"
+  },
+  "app.share-settings.group.performance": {
+    "message": "Performance: concurrent downloads and writes"
+  },
+  "app.share-settings.import.apply": {
+    "message": "Apply selected"
+  },
+  "app.share-settings.import.apply-failed": {
+    "message": "Could not apply the settings"
+  },
+  "app.share-settings.import.applying": {
+    "message": "Applying..."
+  },
+  "app.share-settings.import.choose": {
+    "message": "Choose a settings file"
+  },
+  "app.share-settings.import.description": {
+    "message": "Reads a settings file from Crakrinth. You choose which parts to apply before anything changes."
+  },
+  "app.share-settings.import.done": {
+    "message": "Settings applied"
+  },
+  "app.share-settings.import.done-text": {
+    "message": "The app reloads to use them."
+  },
+  "app.share-settings.import.empty": {
+    "message": "This file does not hold any settings that can be applied."
+  },
+  "app.share-settings.import.failed": {
+    "message": "Could not read the settings file"
+  },
+  "app.share-settings.import.file-info": {
+    "message": "Made with version {version}"
+  },
+  "app.share-settings.import.title": {
+    "message": "Import settings"
   },
   "app.sidebar.playing-as": {
     "message": "Playing as"

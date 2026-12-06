@@ -9,6 +9,9 @@ pub fn init<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
             settings_set,
             settings_get_discord_friend_maker,
             settings_set_discord_friend_maker,
+            settings_export_shared,
+            settings_preview_shared,
+            settings_import_shared,
             cancel_directory_change
         ])
         .build()
@@ -49,4 +52,31 @@ pub async fn settings_get_discord_friend_maker() -> Result<bool> {
 pub async fn settings_set_discord_friend_maker(enabled: bool) -> Result<()> {
     settings::set_discord_friend_maker(enabled).await?;
     Ok(())
+}
+
+/// Writes the shareable settings to a file
+#[tauri::command]
+pub async fn settings_export_shared(
+    path: &str,
+    ui: settings::SharedUiSettings,
+) -> Result<()> {
+    settings::export_shared_settings(path, ui).await?;
+    Ok(())
+}
+
+/// Reads a settings file without applying it
+#[tauri::command]
+pub async fn settings_preview_shared(
+    path: &str,
+) -> Result<settings::SharedSettingsPreview> {
+    Ok(settings::preview_shared_settings(path).await?)
+}
+
+/// Applies the chosen groups of a settings file
+#[tauri::command]
+pub async fn settings_import_shared(
+    path: &str,
+    groups: Vec<settings::SharedSettingsGroup>,
+) -> Result<settings::SharedSettingsOutcome> {
+    Ok(settings::import_shared_settings(path, groups).await?)
 }
