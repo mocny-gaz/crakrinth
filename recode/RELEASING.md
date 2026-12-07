@@ -1,6 +1,6 @@
 # Releasing Crakrinth
 
-A release is a tag. The workflow `.github/workflows/crak-release.yml` builds the Windows installer, signs it and publishes it with `latest.json` on GitHub Releases. The app checks that file for updates.
+A release is a tag. The workflow `.github/workflows/crak-release.yml` builds the Windows installer and the Linux AppImage, deb and rpm, signs the update files and publishes everything with one `latest.json` on GitHub Releases. The app checks that file for updates.
 
 ## One time
 1. `pnpm --filter=@modrinth/app exec tauri signer generate -w crak.key`
@@ -17,7 +17,7 @@ A release is a tag. The workflow `.github/workflows/crak-release.yml` builds the
    git push origin crak-v0.17.10
    ```
    The workflow can also be started by hand with an existing tag.
-4. When the run is green the release holds `crakrinth_<version>_x64-setup.exe`, the `.nsis.zip`, its `.sig` and `latest.json`.
+4. When the run is green the release holds `crakrinth_<version>_x64-setup.exe`, the `.nsis.zip` and its `.sig`, `crakrinth_<version>_amd64.AppImage`, its `.tar.gz` and `.sig`, the `.deb`, the `.rpm` and `latest.json`. The deb and rpm do not update themselves.
 5. Install the setup file, then use Settings > Updates > Check for updates on an older build to see the update arrive.
 
 ## Publishing to Modrinth (optional)

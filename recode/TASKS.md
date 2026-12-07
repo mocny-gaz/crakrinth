@@ -184,3 +184,11 @@ Edit freely. Mark done with [x].
 - .idea/icon.svg
 - packages/assets/branding/logo.svg
 - apps/app-frontend/src/assets/crakrinth.png (256, splash and settings)
+
+## Linux (2026-12-04)
+- [x] crak-release.yml builds Windows and Linux (AppImage, deb, rpm) and publishes both in one latest.json. Not run on GitHub yet, only the YAML and the file names were checked
+- [x] Fixed in the Windows build: Tauri 2 has no "updater" bundle, so `--bundles nsis,updater` would have failed (checked with the Tauri CLI 2.5.0 help). It is `--bundles nsis` now, the update files come from createUpdaterArtifacts
+- [x] The AppImage updates itself. A deb or rpm install says clearly that it cannot, instead of failing in the middle of an update
+- [x] README has install steps and Linux notes, release notes and releasing steps mention Linux
+- [ ] Test on a real Linux machine: start the AppImage, update from an older AppImage, install the deb and the rpm, Discord status, Java detection, import from Modrinth App (~/.local/share/ModrinthApp), the blank window workaround
+- [ ] macOS is not built or tested

@@ -1,4 +1,4 @@
-# Windows release of the fork. Push a tag like crak-v0.17.10 to build and publish it.
+# Windows and Linux release of the fork. Push a tag like crak-v0.17.10 to build and publish it.
 # One-time setup:
 #   1. pnpm --filter=@modrinth/app exec tauri signer generate -w crak.key
 #   2. Repo secret TAURI_PRIVATE_KEY = contents of crak.key, TAURI_KEY_PASSWORD = its password
@@ -6,6 +6,8 @@
 #   4. Optional: repo secret CURSEFORGE_API_KEY, a key from console.curseforge.com. It is
 #      compiled into the app, so everyone who downloads it can read it. Leave it out and
 #      each user adds their own key in Settings > CurseForge.
+# Windows gets a setup exe. Linux gets an AppImage, a deb and an rpm. Only the Windows setup
+# and the AppImage update themselves; a deb or rpm is updated by installing the new package.
 name: Release
 on:
   push:
@@ -20,15 +22,16 @@ on:
 permissions:
   contents: write
 
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+
 jobs:
   windows:
     runs-on: windows-latest
     env:
-      TAG: ${{ inputs.tag || github.ref_name }}
       VITE_STRIPE_PUBLISHABLE_KEY: pk_live_51JbFxJJygY5LJFfKLVVldb10HlLt24p421OWRsTOWc5sXYFOnFUXWieSc6HD3PHo25ktx8db1WcHr36XGFvZFVUz00V9ixrCs5
       TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_PRIVATE_KEY }}
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_KEY_PASSWORD }}
-      GH_TOKEN: ${{ github.token }}
       CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
     steps:
       - uses: actions/checkout@v4
@@ -62,22 +65,124 @@ jobs:
           corepack enable
           pnpm install
 
+      # Tauri 2 has no "updater" bundle. The update files come from createUpdaterArtifacts.
       - name: Build
         shell: bash
-        run: pnpm --filter=@modrinth/app run tauri build --config tauri-release.conf.json --bundles nsis,updater
+        run: pnpm --filter=@modrinth/app run tauri build --config tauri-release.conf.json --bundles nsis
 
-      - name: Publish
+      - name: Collect
         shell: bash
         run: |
-          mkdir dist
+          mkdir -p dist
           B=target/release/bundle/nsis
           cp "$(find $B -name '*-setup.exe' | head -1)" "dist/crakrinth_${TAGVER}_x64-setup.exe"
           cp "$(find $B -name '*.nsis.zip' | head -1)" "dist/crakrinth_${TAGVER}_x64-setup.nsis.zip"
           cp "$(find $B -name '*.nsis.zip.sig' | head -1)" "dist/crakrinth_${TAGVER}_x64-setup.nsis.zip.sig"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: dist/*
+          if-no-files-found: error
+
+  linux:
+    # An older Ubuntu, so the AppImage also runs on older distributions
+    runs-on: ubuntu-22.04
+    env:
+      VITE_STRIPE_PUBLISHABLE_KEY: pk_live_51JbFxJJygY5LJFfKLVVldb10HlLt24p421OWRsTOWc5sXYFOnFUXWieSc6HD3PHo25ktx8db1WcHr36XGFvZFVUz00V9ixrCs5
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_KEY_PASSWORD }}
+      CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential curl wget file patchelf rpm xdg-utils \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libssl-dev libxdo-dev \
+            libayatana-appindicator3-dev librsvg2-dev
+
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          rustflags: ''
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Prepare
+        shell: bash
+        run: |
+          TAGVER="${TAG#crak-v}"
+          VER=$(echo "$TAGVER" | sed -E 's/^([0-9]+\.[0-9]+\.[0-9]+)\.([0-9]+)$/\1+\2/')
+          echo "TAGVER=$TAGVER" >> "$GITHUB_ENV"
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          sed -i "0,/^version = .*/s//version = \"$VER\"/" apps/app/Cargo.toml packages/app-lib/Cargo.toml
+          npm pkg set version="$VER" --prefix apps/app-frontend
+          cp packages/app-lib/.env.prod packages/app-lib/.env
+          sed -i "s|SET_BY_RELEASE_WORKFLOW|${{ vars.UPDATER_PUBKEY }}|" apps/app/tauri-release.conf.json
+          corepack enable
+          pnpm install
+
+      - name: Build
+        shell: bash
+        run: pnpm --filter=@modrinth/app run tauri build --config tauri-release.conf.json --bundles appimage,deb,rpm
+
+      - name: Collect
+        shell: bash
+        run: |
+          mkdir -p dist
+          B=target/release/bundle
+          cp "$(find $B/appimage -name '*.AppImage' | head -1)" "dist/crakrinth_${TAGVER}_amd64.AppImage"
+          cp "$(find $B/appimage -name '*.AppImage.tar.gz' | head -1)" "dist/crakrinth_${TAGVER}_amd64.AppImage.tar.gz"
+          cp "$(find $B/appimage -name '*.AppImage.tar.gz.sig' | head -1)" "dist/crakrinth_${TAGVER}_amd64.AppImage.tar.gz.sig"
+          cp "$(find $B/deb -name '*.deb' | head -1)" "dist/crakrinth_${TAGVER}_amd64.deb"
+          cp "$(find $B/rpm -name '*.rpm' | head -1)" "dist/crakrinth_${TAGVER}_x86_64.rpm"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: release-*
+          merge-multiple: true
+
+      - name: Publish
+        shell: bash
+        run: |
+          TAGVER="${TAG#crak-v}"
+          VER=$(echo "$TAGVER" | sed -E 's/^([0-9]+\.[0-9]+\.[0-9]+)\.([0-9]+)$/\1+\2/')
+          BASE="https://github.com/${{ github.repository }}/releases/download/$TAG"
           jq -n --arg v "$VER" --arg d "$(date -u +%FT%TZ)" \
-            --arg s "$(cat dist/*.sig)" \
-            --arg u "https://github.com/${{ github.repository }}/releases/download/$TAG/crakrinth_${TAGVER}_x64-setup.nsis.zip" \
-            '{version:$v,notes:"",pub_date:$d,platforms:{"windows-x86_64":{signature:$s,url:$u}}}' > dist/latest.json
+            --arg ws "$(cat dist/crakrinth_${TAGVER}_x64-setup.nsis.zip.sig)" \
+            --arg wu "$BASE/crakrinth_${TAGVER}_x64-setup.nsis.zip" \
+            --arg ls "$(cat dist/crakrinth_${TAGVER}_amd64.AppImage.tar.gz.sig)" \
+            --arg lu "$BASE/crakrinth_${TAGVER}_amd64.AppImage.tar.gz" \
+            '{version:$v,notes:"",pub_date:$d,platforms:{
+               "windows-x86_64":{signature:$ws,url:$wu},
+               "linux-x86_64":{signature:$ls,url:$lu}}}' > dist/latest.json
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" dist/* --clobber
           else

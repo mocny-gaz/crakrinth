@@ -3,6 +3,7 @@
 - No ads, analytics, news feed or Modrinth Hosting.
 - Signing in with a Modrinth account is optional.
 - Offline accounts.
+- Linux builds: an AppImage that updates itself, a deb and an rpm.
 - Optional automatic updates and a version picker.
 - Import instances, accounts and settings from Modrinth App. Import instances from Crystal Launcher (new, still being tested).
 - Optimised Java reuses the Java of Modrinth App.

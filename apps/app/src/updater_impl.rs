@@ -27,6 +27,28 @@ fn other_error<T>(message: String) -> Result<T> {
     Err(error.into())
 }
 
+/// Whether the running app can replace itself. Windows and macOS can. On Linux
+/// only an AppImage can: it is a single file that the updater swaps. A deb or
+/// rpm install belongs to the package manager.
+fn in_place_update_supported(is_linux: bool, running_appimage: bool) -> bool {
+    !is_linux || running_appimage
+}
+
+fn ensure_in_place_update_supported() -> Result<()> {
+    if in_place_update_supported(
+        cfg!(target_os = "linux"),
+        std::env::var_os("APPIMAGE").is_some(),
+    ) {
+        return Ok(());
+    }
+    other_error(
+        "Crakrinth was installed from a deb or rpm package, so it cannot \
+         update itself. Download the new package from the GitHub releases \
+         page, or use the AppImage, which updates in the app."
+            .to_string(),
+    )
+}
+
 const RELEASE_URL_PREFIX: &str =
     "https://github.com/mocny-gaz/crakrinth/releases/download/";
 
@@ -120,6 +142,8 @@ pub async fn enqueue_update_for_installation<R: Runtime>(
     webview: Webview<R>,
     rid: ResourceId,
 ) -> Result<()> {
+    ensure_in_place_update_supported()?;
+
     let pending_data = webview.state::<PendingUpdateData>().inner();
 
     let update = webview.resources_table().get::<Update>(rid)?;
@@ -170,4 +194,17 @@ pub async fn enqueue_update_for_installation<R: Runtime>(
 pub fn remove_enqueued_update<R: Runtime>(webview: Webview<R>) {
     let pending_data = webview.state::<PendingUpdateData>().inner();
     pending_data.0.lock().unwrap().take();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_appimages_update_themselves_on_linux() {
+        assert!(in_place_update_supported(false, false));
+        assert!(in_place_update_supported(false, true));
+        assert!(in_place_update_supported(true, true));
+        assert!(!in_place_update_supported(true, false));
+    }
 }
