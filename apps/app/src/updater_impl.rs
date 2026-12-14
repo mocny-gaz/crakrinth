@@ -35,6 +35,13 @@ fn in_place_update_supported(is_linux: bool, running_appimage: bool) -> bool {
 }
 
 fn ensure_in_place_update_supported() -> Result<()> {
+    if crate::portable::data_dir().is_some() {
+        return other_error(
+            "This is a portable copy, so it cannot update itself. Download \
+             the new portable zip from the GitHub releases page."
+                .to_string(),
+        );
+    }
     if in_place_update_supported(
         cfg!(target_os = "linux"),
         std::env::var_os("APPIMAGE").is_some(),

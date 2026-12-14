@@ -79,6 +79,14 @@ jobs:
           cp "$(find $B -name '*.nsis.zip' | head -1)" "dist/crakrinth_${TAGVER}_x64-setup.nsis.zip"
           cp "$(find $B -name '*.nsis.zip.sig' | head -1)" "dist/crakrinth_${TAGVER}_x64-setup.nsis.zip.sig"
 
+      - name: Portable zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force pack | Out-Null
+          Copy-Item target/release/Crakrinth.exe pack/
+          New-Item pack/portable -ItemType File | Out-Null
+          Compress-Archive -Path pack/* -DestinationPath "dist/crakrinth_${env:TAGVER}_x64-portable.zip"
+
       - uses: actions/upload-artifact@v4
         with:
           name: release-windows

@@ -17,7 +17,7 @@ A release is a tag. The workflow `.github/workflows/crak-release.yml` builds the
    git push origin crak-v0.17.10
    ```
    The workflow can also be started by hand with an existing tag.
-4. When the run is green the release holds `crakrinth_<version>_x64-setup.exe`, the `.nsis.zip` and its `.sig`, `crakrinth_<version>_amd64.AppImage`, its `.tar.gz` and `.sig`, the `.deb`, the `.rpm` and `latest.json`. The deb and rpm do not update themselves.
+4. When the run is green the release holds `crakrinth_<version>_x64-setup.exe`, the `.nsis.zip` and its `.sig`, `crakrinth_<version>_x64-portable.zip`, `crakrinth_<version>_amd64.AppImage`, its `.tar.gz` and `.sig`, the `.deb`, the `.rpm` and `latest.json`. The deb and rpm do not update themselves.
 5. Install the setup file, then use Settings > Updates > Check for updates on an older build to see the update arrive.
 
 ## Publishing to Modrinth (optional)

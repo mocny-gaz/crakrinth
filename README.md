@@ -9,6 +9,7 @@ It is licensed under the GNU General Public License, Version 3 only, like the co
 Download a file from the [releases page](https://github.com/mocny-gaz/crakrinth/releases).
 
 - Windows: `crakrinth_<version>_x64-setup.exe`.
+- Windows, no install: `crakrinth_<version>_x64-portable.zip`. Unzip it anywhere and run `Crakrinth.exe`. Everything the app saves stays in the `data` folder next to it. Download the new zip to update.
 - Linux, any distribution: `crakrinth_<version>_amd64.AppImage`. Make it executable with `chmod +x` and run it. Ubuntu 22.04 and newer need `libfuse2` for AppImages (`sudo apt install libfuse2`). The AppImage updates itself.
 - Debian and Ubuntu: `crakrinth_<version>_amd64.deb`, installed with `sudo apt install ./crakrinth_<version>_amd64.deb`.
 - Fedora and openSUSE: `crakrinth_<version>_x86_64.rpm`, installed with `sudo dnf install ./crakrinth_<version>_x86_64.rpm`.

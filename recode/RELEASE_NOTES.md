@@ -5,6 +5,7 @@
 - Offline accounts.
 - Linux builds: an AppImage that updates itself, a deb and an rpm.
 - Optional automatic updates and a version picker.
+- Portable Windows zip. A `portable` file next to `Crakrinth.exe` keeps all data in `data`, so nothing is written to AppData.
 - Import instances, accounts and settings from Modrinth App. Import instances from Crystal Launcher (new, still being tested).
 - Optimised Java reuses the Java of Modrinth App.
 - CurseForge as a second source of mods, next to Modrinth, with a switch in Discover, source badges, dependencies and updates. It needs a free API key from console.curseforge.com, added in Settings.
