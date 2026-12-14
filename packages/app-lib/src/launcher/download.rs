@@ -157,6 +157,16 @@ async fn fetch_minecraft_file(
         progress.set_context(context.clone()).await?;
     }
 
+    if let Some(hash) = sha1
+        && let Some(bytes) = super::reuse::find(url, hash).await
+    {
+        crate::util::net_log::reused(url, bytes.len() as u64);
+        if let (Some(progress), Some(size)) = (&progress, expected_size) {
+            progress.add_bytes(size).await?;
+        }
+        return Ok(bytes);
+    }
+
     let Some(progress) = progress else {
         return fetch(url, sha1, None, None, &st.fetch_semaphore, &st.pool)
             .await;

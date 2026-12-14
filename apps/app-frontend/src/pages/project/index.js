@@ -1,7 +1,5 @@
-import Description from './Description.vue'
-import Gallery from './Gallery.vue'
-import Index from './Index.vue'
-import Version from './Version.vue'
-import Versions from './Versions.vue'
-
-export { Description, Gallery, Index, Version, Versions }
+export const Description = () => import('./Description.vue')
+export const Gallery = () => import('./Gallery.vue')
+export const Index = () => import('./Index.vue')
+export const Version = () => import('./Version.vue')
+export const Versions = () => import('./Versions.vue')

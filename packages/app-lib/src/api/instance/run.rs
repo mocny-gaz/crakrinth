@@ -1,15 +1,11 @@
-use super::content::get_projects;
 use crate::server_address::ServerAddress;
 use crate::state::{
-    Credentials, InstanceLink, ProcessMetadata, Settings, State,
+    Credentials, InstanceInstallStage, InstanceLaunchContext, ProcessMetadata,
+    Settings, State,
 };
-use crate::util::fetch;
 use crate::util::io::IOError;
-use serde_json::json;
-use std::collections::HashMap;
-use std::time::Duration;
 use tokio::process::Command;
-use tracing::{info, warn};
+use tracing::info;
 
 #[derive(Debug, Clone)]
 pub enum QuickPlayType {
@@ -48,6 +44,50 @@ pub async fn run(
     run_credentials(instance_id, &default_account, quick_play_type).await
 }
 
+/// An instance that came from another folder or launcher is marked installed,
+/// but this app has none of the Minecraft files for it yet. Install them
+/// before the launch needs them. Files that are already there are kept.
+async fn ensure_minecraft_files(
+    context: &InstanceLaunchContext,
+    state: &State,
+) -> crate::Result<()> {
+    if context.instance.install_stage != InstanceInstallStage::Installed {
+        return Ok(());
+    }
+
+    let content_set = &context.applied_content_set;
+    let (minecraft, version_index) =
+        crate::launcher::resolve_minecraft_manifest(
+            &content_set.game_version,
+            state,
+        )
+        .await?;
+    let version = &minecraft.versions[version_index];
+    let loader_version = crate::launcher::get_loader_version_from_profile(
+        &content_set.game_version,
+        content_set.loader,
+        content_set.loader_version.as_deref(),
+    )
+    .await?;
+    let version_jar = loader_version
+        .as_ref()
+        .map_or(version.id.clone(), |it| format!("{}-{}", version.id, it.id));
+
+    let client_path = state
+        .directories
+        .version_dir(&version_jar)
+        .join(format!("{version_jar}.jar"));
+    if client_path.exists() {
+        return Ok(());
+    }
+
+    info!(
+        "Minecraft files for instance {} are missing, installing them first",
+        context.instance.id
+    );
+    crate::launcher::install_minecraft_with_reporter(context, false, None).await
+}
+
 #[tracing::instrument(skip(credentials))]
 async fn run_credentials(
     instance_id: &str,
@@ -78,6 +118,8 @@ async fn run_credentials(
         )
         .into());
     }
+
+    ensure_minecraft_files(&context, &state).await?;
 
     let pre_launch_hook = context
         .launch_overrides
@@ -218,55 +260,6 @@ async fn run_credentials(
         mc_set_options.push(("fullscreen".to_string(), "true".to_string()));
     }
 
-    if let Some(project_id) = server_play_project_id(&context.link)
-        && !project_id.trim().is_empty()
-    {
-        let server_id = uuid::Uuid::new_v4().to_string();
-        let join_result = fetch::INSECURE_REQWEST_CLIENT
-			.post("https://sessionserver.mojang.com/session/minecraft/join")
-			.json(&json!({
-				"accessToken": &credentials.access_token,
-				"selectedProfile": credentials.offline_profile.id.simple().to_string(),
-				"serverId": &server_id,
-			}))
-			.timeout(Duration::from_secs(5))
-			.send()
-			.await;
-
-        match join_result {
-            Ok(resp) if resp.status().is_success() => {
-                let result = fetch::post_json(
-                    concat!(
-                        env!("MODRINTH_API_BASE_URL"),
-                        "analytics/minecraft-server-play"
-                    ),
-                    json!({
-                        "project_id": project_id,
-                        "username": &credentials.offline_profile.name,
-                        "server_id": &server_id,
-                    }),
-                    &state.api_semaphore,
-                    &state.pool,
-                )
-                .await;
-
-                match result {
-                    Ok(()) => {
-                        info!(
-                            "Tracked server play for '{project_id}' in analytics"
-                        )
-                    }
-                    Err(err) => warn!("Failed to report server play: {err:?}"),
-                }
-            }
-            Ok(resp) => warn!(
-                "Failed to join Mojang session server: HTTP {}",
-                resp.status()
-            ),
-            Err(err) => warn!("Failed to join Mojang session server: {err:?}"),
-        }
-    }
-
     crate::minecraft_skins::flush_pending_skin_change().await?;
     crate::launcher::launch_minecraft(
         &java_args,
@@ -281,21 +274,6 @@ async fn run_credentials(
         quick_play_type,
     )
     .await
-}
-
-fn server_play_project_id(link: &InstanceLink) -> Option<&String> {
-    match link {
-        InstanceLink::ServerProject { project_id }
-        | InstanceLink::ServerProjectModpack {
-            server_project_id: project_id,
-            ..
-        } => Some(project_id),
-        InstanceLink::Unmanaged
-        | InstanceLink::ModrinthModpack { .. }
-        | InstanceLink::ModrinthHosting { .. }
-        | InstanceLink::ImportedModpack { .. }
-        | InstanceLink::SharedInstance { .. } => None,
-    }
 }
 
 pub async fn kill(instance_id: &str) -> crate::Result<()> {
@@ -326,58 +304,10 @@ pub async fn try_update_playtime_by_instance_id(
                 "Tried to update playtime for nonexistent instance {instance_id}!"
             ))
         })?;
-    let updated_recent_playtime = context.instance.recent_time_played;
-    let res = if updated_recent_playtime > 0 {
-        let modrinth_pack_version_id = match &context.link {
-            InstanceLink::ModrinthModpack { version_id, .. }
-            | InstanceLink::ServerProjectModpack {
-                content_version_id: version_id,
-                ..
-            }
-            | InstanceLink::ImportedModpack {
-                version_id: Some(version_id),
-                ..
-            } => Some(version_id.clone()),
-            InstanceLink::Unmanaged
-            | InstanceLink::ServerProject { .. }
-            | InstanceLink::ModrinthHosting { .. }
-            | InstanceLink::ImportedModpack { .. }
-            | InstanceLink::SharedInstance { .. } => None,
-        };
-        let playtime_update_json = json!({
-            "seconds": updated_recent_playtime,
-            "loader": context.applied_content_set.loader.as_str(),
-            "game_version": &context.applied_content_set.game_version,
-            "parent": modrinth_pack_version_id,
-        });
-        let mut hashmap: HashMap<String, serde_json::Value> = HashMap::new();
-
-        for (_, project) in get_projects(instance_id, None).await? {
-            if let Some(metadata) = project.metadata {
-                hashmap
-                    .insert(metadata.version_id, playtime_update_json.clone());
-            }
-        }
-
-        fetch::post_json(
-            concat!(env!("MODRINTH_API_BASE_URL"), "analytics/playtime"),
-            serde_json::to_value(hashmap)?,
-            &state.api_semaphore,
-            &state.pool,
-        )
-        .await
-    } else {
-        Ok(())
-    };
-
-    if res.is_ok() {
-        crate::state::instances::commands::mark_instance_playtime_submitted(
-            &context.instance.id,
-            updated_recent_playtime,
-            &state.pool,
-        )
-        .await?;
-    }
-
-    res
+    crate::state::instances::commands::mark_instance_playtime_submitted(
+        &context.instance.id,
+        context.instance.recent_time_played,
+        &state.pool,
+    )
+    .await
 }

@@ -117,6 +117,21 @@ impl CacheValueType {
             CacheValueType::SearchResults | CacheValueType::SearchResultsV3 => {
                 10 * 60 // 10 minutes
             }
+            // A version id never changes, and the tag lists change rarely.
+            // After they expire the old value is still shown at once while a
+            // new one loads in the background.
+            CacheValueType::Version
+            | CacheValueType::VersionV3
+            | CacheValueType::Categories
+            | CacheValueType::ReportTypes
+            | CacheValueType::Loaders
+            | CacheValueType::GameVersions
+            | CacheValueType::DonationPlatforms => 24 * 60 * 60, // 1 day
+            CacheValueType::LoaderManifest
+            | CacheValueType::MinecraftManifest
+            | CacheValueType::Team
+            | CacheValueType::Organization => 6 * 60 * 60, // 6 hours
+            CacheValueType::Project | CacheValueType::ProjectV3 => 60 * 60, // 1 hour
             _ => 30 * 60, // 30 minutes
         }
     }
@@ -867,6 +882,92 @@ impl CacheValue {
 const NETWORK_WAIT_LIMIT: std::time::Duration =
     std::time::Duration::from_secs(5);
 
+/// After one lookup gave up on the network, the next ones do not wait for it
+/// for this long. Without this, every lookup of a page waits on its own.
+const NETWORK_DEGRADED_FOR: std::time::Duration =
+    std::time::Duration::from_secs(20);
+
+/// A background refresh that failed is not tried again for this long.
+const REFRESH_RETRY_AFTER: std::time::Duration =
+    std::time::Duration::from_secs(60);
+
+#[derive(Default)]
+struct NetworkHealth {
+    degraded_until: std::sync::Mutex<Option<std::time::Instant>>,
+}
+
+impl NetworkHealth {
+    fn is_degraded_at(&self, now: std::time::Instant) -> bool {
+        self.degraded_until
+            .lock()
+            .is_ok_and(|until| until.is_some_and(|until| until > now))
+    }
+
+    fn mark_degraded_at(&self, now: std::time::Instant) {
+        if let Ok(mut until) = self.degraded_until.lock() {
+            *until = Some(now + NETWORK_DEGRADED_FOR);
+        }
+    }
+
+    fn mark_ok(&self) {
+        if let Ok(mut until) = self.degraded_until.lock() {
+            *until = None;
+        }
+    }
+}
+
+enum RefreshState {
+    InFlight,
+    FailedUntil(std::time::Instant),
+}
+
+/// Keeps one background refresh per cache key in flight and pauses keys
+/// whose refresh failed.
+#[derive(Default)]
+struct RefreshGate {
+    states: dashmap::DashMap<String, RefreshState>,
+}
+
+impl RefreshGate {
+    fn claim_at(&self, id: String, now: std::time::Instant) -> bool {
+        use dashmap::mapref::entry::Entry;
+        match self.states.entry(id) {
+            Entry::Vacant(entry) => {
+                entry.insert(RefreshState::InFlight);
+                true
+            }
+            Entry::Occupied(mut entry) => match entry.get() {
+                RefreshState::InFlight => false,
+                RefreshState::FailedUntil(until) if *until > now => false,
+                RefreshState::FailedUntil(_) => {
+                    entry.insert(RefreshState::InFlight);
+                    true
+                }
+            },
+        }
+    }
+
+    fn finish_at(&self, id: &str, ok: bool, now: std::time::Instant) {
+        if ok {
+            self.states.remove(id);
+        } else {
+            self.states.insert(
+                id.to_string(),
+                RefreshState::FailedUntil(now + REFRESH_RETRY_AFTER),
+            );
+        }
+    }
+}
+
+static NETWORK_HEALTH: std::sync::LazyLock<NetworkHealth> =
+    std::sync::LazyLock::new(NetworkHealth::default);
+static REFRESH_GATE: std::sync::LazyLock<RefreshGate> =
+    std::sync::LazyLock::new(RefreshGate::default);
+
+fn refresh_id(type_: CacheValueType, key: &str) -> String {
+    format!("{}:{key}", type_.as_str())
+}
+
 #[derive(
     Deserialize, Serialize, PartialEq, Eq, Debug, Copy, Clone, Default,
 )]
@@ -1020,6 +1121,7 @@ impl CachedEntry {
         }
 
         let cache_behaviour = cache_behaviour.unwrap_or_default();
+        let started = std::time::Instant::now();
 
         let remaining_keys = DashSet::new();
         for key in keys {
@@ -1114,7 +1216,17 @@ impl CachedEntry {
             }
         }
 
-        if !remaining_keys.is_empty() {
+        let fetched = remaining_keys.len();
+        let skip_offline =
+            cache_behaviour == CacheBehaviour::StaleWhileRevalidateSkipOffline;
+        if !remaining_keys.is_empty()
+            && skip_offline
+            && NETWORK_HEALTH.is_degraded_at(std::time::Instant::now())
+        {
+            for key in remaining_keys {
+                expired_keys.insert(key.to_string());
+            }
+        } else if !remaining_keys.is_empty() {
             let fetch = Self::fetch_many(
                 type_,
                 remaining_keys.clone(),
@@ -1137,6 +1249,14 @@ impl CachedEntry {
             } else {
                 fetch.await
             };
+
+            if skip_offline {
+                if res.is_ok() {
+                    NETWORK_HEALTH.mark_ok();
+                } else {
+                    NETWORK_HEALTH.mark_degraded_at(std::time::Instant::now());
+                }
+            }
 
             if res.is_err()
                 && cache_behaviour
@@ -1166,34 +1286,68 @@ impl CachedEntry {
             }
         }
 
+        let expired_keys_count = expired_keys.len();
         if !expired_keys.is_empty()
             && (cache_behaviour == CacheBehaviour::StaleWhileRevalidate
                 || cache_behaviour
                     == CacheBehaviour::StaleWhileRevalidateSkipOffline)
         {
-            tokio::task::spawn(async move {
-                // TODO: if possible- find a way to do this without invoking state get
-                let state = crate::state::State::get().await?;
-
-                let values = Self::fetch_many(
-                    type_,
-                    expired_keys,
-                    &state.api_semaphore,
-                    &state.pool,
-                )
-                .await?
-                .into_iter()
-                .map(|x| x.0)
-                .collect::<Vec<_>>();
-
-                if !values.is_empty() {
-                    Self::upsert_many(&values, &state.pool).await?;
+            let now = std::time::Instant::now();
+            let claimed = DashSet::new();
+            for key in expired_keys {
+                if REFRESH_GATE.claim_at(refresh_id(type_, &key), now) {
+                    claimed.insert(key);
                 }
+            }
 
-                Ok::<(), crate::Error>(())
-            });
+            if !claimed.is_empty() {
+                let ids = claimed
+                    .iter()
+                    .map(|key| refresh_id(type_, &key))
+                    .collect::<Vec<_>>();
+                tokio::task::spawn(async move {
+                    let result = async {
+                        // TODO: if possible- find a way to do this without invoking state get
+                        let state = crate::state::State::get().await?;
+
+                        let values = Self::fetch_many(
+                            type_,
+                            claimed,
+                            &state.api_semaphore,
+                            &state.pool,
+                        )
+                        .await?
+                        .into_iter()
+                        .map(|x| x.0)
+                        .collect::<Vec<_>>();
+
+                        if !values.is_empty() {
+                            Self::upsert_many(&values, &state.pool).await?;
+                        }
+
+                        Ok::<(), crate::Error>(())
+                    }
+                    .await;
+
+                    if result.is_ok() {
+                        NETWORK_HEALTH.mark_ok();
+                    }
+                    let now = std::time::Instant::now();
+                    for id in &ids {
+                        REFRESH_GATE.finish_at(id, result.is_ok(), now);
+                    }
+                    result
+                });
+            }
         }
 
+        crate::util::net_log::cache(
+            type_.as_str(),
+            keys.len(),
+            fetched,
+            expired_keys_count,
+            started.elapsed().as_millis() as u64,
+        );
         Ok(return_vals)
     }
 
@@ -1656,7 +1810,7 @@ impl CachedEntry {
                     let size = metadata.len();
                     let modified_at_ns = file_modified_at_ns(&metadata)?;
 
-                    let mut hasher = sha1_smol::Sha1::new();
+                    let mut hasher = crate::util::sha1::Sha1::new();
 
                     let mut buffer = vec![0u8; 262144]; // 256KiB
                     loop {
@@ -1668,7 +1822,7 @@ impl CachedEntry {
                         hasher.update(&buffer[..bytes_read]);
                     }
 
-                    let hash = hasher.digest().to_string();
+                    let hash = hasher.hexdigest();
 
                     Ok((
                         CacheValue::FileHash(CachedFileHash {
@@ -2346,4 +2500,59 @@ pub async fn cache_file_hash_metadata(
     .await?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod slow_network_tests {
+    use super::*;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn one_slow_lookup_stops_the_others_from_waiting() {
+        let health = NetworkHealth::default();
+        let now = Instant::now();
+        assert!(!health.is_degraded_at(now));
+
+        health.mark_degraded_at(now);
+        assert!(health.is_degraded_at(now + Duration::from_secs(19)));
+        assert!(!health.is_degraded_at(now + Duration::from_secs(21)));
+
+        health.mark_degraded_at(now);
+        health.mark_ok();
+        assert!(!health.is_degraded_at(now));
+    }
+
+    #[test]
+    fn a_key_refreshes_once_and_waits_after_a_failure() {
+        let gate = RefreshGate::default();
+        let now = Instant::now();
+        let id = "project:AANobbMI".to_string();
+
+        assert!(gate.claim_at(id.clone(), now));
+        assert!(!gate.claim_at(id.clone(), now));
+
+        gate.finish_at(&id, false, now);
+        assert!(!gate.claim_at(id.clone(), now + Duration::from_secs(59)));
+        assert!(gate.claim_at(id.clone(), now + Duration::from_secs(61)));
+
+        gate.finish_at(&id, true, now);
+        assert!(gate.claim_at(id, now));
+    }
+}
+
+#[cfg(test)]
+mod expiry_tests {
+    use super::*;
+
+    #[test]
+    fn what_cannot_change_lives_longer_than_what_can() {
+        let day = 24 * 60 * 60;
+        assert_eq!(CacheValueType::Version.expiry(), day);
+        assert_eq!(CacheValueType::Loaders.expiry(), day);
+        assert!(CacheValueType::MinecraftManifest.expiry() < day);
+        assert_eq!(CacheValueType::ProjectVersions.expiry(), 30 * 60);
+        assert_eq!(CacheValueType::FileUpdate.expiry(), 30 * 60);
+        assert_eq!(CacheValueType::SearchResults.expiry(), 10 * 60);
+        assert!(CacheValueType::ModpackFiles.expiry() > 365 * day);
+    }
 }

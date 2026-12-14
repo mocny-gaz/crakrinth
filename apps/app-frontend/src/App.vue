@@ -47,7 +47,6 @@ import {
 	useFormatBytes,
 	useVIntl,
 } from '@modrinth/ui'
-import { renderString } from '@modrinth/utils'
 import { useQuery } from '@tanstack/vue-query'
 import { getVersion } from '@tauri-apps/api/app'
 import { invoke } from '@tauri-apps/api/core'
@@ -82,13 +81,14 @@ import { useCheckDisableMouseover } from '@/composables/macCssFix.js'
 import { useAppEvent } from '@/composables/use-app-event'
 import { config } from '@/config'
 import { applyAccentColor } from '@/helpers/accent-color.ts'
-import { debugAnalytics, initAnalytics, trackEvent } from '@/helpers/analytics'
+import { trackEvent } from '@/helpers/analytics'
 import { check_reachable } from '@/helpers/auth.js'
 import { get_user, get_version } from '@/helpers/cache.js'
 import { install_create_modpack_instance, install_get_modpack_preview } from '@/helpers/install'
 import { can_current_user_use_shared_instances, get as getInstance, run } from '@/helpers/instance'
 import { modrinthSignInEnabled } from '@/helpers/modrinth-account.ts'
 import { get as getCreds, login, logout } from '@/helpers/mr_auth.ts'
+import { startNetLog } from '@/helpers/net-log'
 import { mergeUrlQuery, parseModrinthLink } from '@/helpers/project-links.ts'
 import { get as getSettings, set as setSettings } from '@/helpers/settings.ts'
 import { get_opening_command, initialize_state } from '@/helpers/state'
@@ -277,8 +277,6 @@ const isDevEnvironment = ref(false)
 
 const stateInitialized = ref(false)
 
-const criticalErrorMessage = ref()
-
 const isMaximized = ref(false)
 
 const authUnreachableDebug = useDebugLogger('AuthReachableChecker')
@@ -409,7 +407,6 @@ async function setupApp() {
 		native_decorations,
 		theme,
 		locale,
-		telemetry,
 		collapsed_navigation,
 		hide_nametag_skins_page,
 		advanced_rendering,
@@ -433,7 +430,6 @@ async function setupApp() {
 	os.value = await getOS()
 	const dev = await isDev()
 	isDevEnvironment.value = dev
-	const version = await getVersion()
 	showOnboarding.value = !onboarded
 
 	nativeDecorations.value = native_decorations
@@ -454,11 +450,7 @@ async function setupApp() {
 		isMaximized.value = await getCurrentWindow().isMaximized()
 	})
 
-	if (telemetry) {
-		initAnalytics()
-		if (dev) debugAnalytics()
-		trackEvent('Launched', { version, dev, onboarded })
-	}
+	startNetLog()
 
 	if (!dev) document.addEventListener('contextmenu', (event) => event.preventDefault())
 
@@ -468,19 +460,6 @@ async function setupApp() {
 	} else {
 		document.getElementsByTagName('html')[0].classList.add('windows')
 	}
-
-	fetch(`https://api.modrinth.com/appCriticalAnnouncement.json?version=${version}`)
-		.then((response) => response.json())
-		.then((res) => {
-			if (res && res.header && res.body) {
-				criticalErrorMessage.value = res
-			}
-		})
-		.catch(() => {
-			console.log(
-				`No critical announcement found at https://api.modrinth.com/appCriticalAnnouncement.json?version=${version}`,
-			)
-		})
 
 	get_opening_command().then(handleCommand)
 	fetchCredentials()
@@ -1474,17 +1453,6 @@ provideAppUpdateDownloadProgress(appUpdateDownload)
 					width: 'calc(100% - var(--right-bar-width))',
 				}"
 			></div>
-			<Admonition
-				v-if="criticalErrorMessage"
-				type="critical"
-				:header="criticalErrorMessage.header"
-				class="m-6 mb-0"
-			>
-				<div
-					class="markdown-body text-primary"
-					v-html="renderString(criticalErrorMessage.body ?? '')"
-				></div>
-			</Admonition>
 			<Admonition
 				v-if="authUnreachable"
 				type="warning"

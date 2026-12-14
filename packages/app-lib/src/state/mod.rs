@@ -17,8 +17,8 @@ pub use self::instance_types::*;
 
 pub(crate) mod curseforge;
 pub(crate) mod extra_settings;
-pub(crate) mod settings_share;
 pub(crate) mod instances;
+pub(crate) mod settings_share;
 pub use self::instances::*;
 
 mod settings;
@@ -240,6 +240,7 @@ impl State {
 
         let directories =
             DirectoryInfo::init(settings.custom_dir, &app_identifier).await?;
+        crate::util::net_log::init(directories.launcher_logs_dir());
 
         let discord_rpc = DiscordGuard::init()?;
 

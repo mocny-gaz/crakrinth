@@ -100,8 +100,8 @@ export const MinecraftServerIcon = _MinecraftServerIcon
 export const LinuxIcon = _LinuxIcon
 
 export * from './generated-icons'
-export { default as ClassicPlayerModel } from './models/classic-player.gltf?url'
-export { default as SlimPlayerModel } from './models/slim-player.gltf?url'
+export { default as ClassicPlayerModel } from './models/classic-player.glb?url'
+export { default as SlimPlayerModel } from './models/slim-player.glb?url'
 
 
 export function getCategoryIcon(categoryName: string): IconComponent | undefined {

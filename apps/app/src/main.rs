@@ -74,6 +74,33 @@ fn is_dev() -> bool {
 }
 
 #[tauri::command]
+fn net_log_enabled() -> bool {
+    theseus::net_log::enabled()
+}
+
+#[derive(serde::Deserialize)]
+struct WebviewRequest {
+    name: String,
+    initiator: String,
+    wire: u64,
+    decoded: u64,
+    ms: u64,
+}
+
+#[tauri::command]
+fn net_log_webview(entries: Vec<WebviewRequest>) {
+    for entry in entries {
+        theseus::net_log::webview(
+            &entry.name,
+            &entry.initiator,
+            entry.wire,
+            entry.decoded,
+            entry.ms,
+        );
+    }
+}
+
+#[tauri::command]
 fn are_updates_enabled() -> bool {
     cfg!(feature = "updater")
         && env::var("MODRINTH_EXTERNAL_UPDATE_PROVIDER").is_err()
@@ -290,6 +317,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             initialize_state,
             is_dev,
+            net_log_enabled,
+            net_log_webview,
             are_updates_enabled,
             get_update_size,
             check_app_version,

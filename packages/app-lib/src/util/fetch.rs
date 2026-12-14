@@ -24,8 +24,6 @@ use tokio::sync::Semaphore;
 use tokio::{fs::File, io::AsyncReadExt, io::AsyncWriteExt};
 use tracing::{debug, info};
 
-pub const DOWNLOAD_META_HEADER: &str = "modrinth-download-meta";
-
 #[derive(Debug, derive_more::Display, Clone, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[display(rename_all = "snake_case")]
@@ -42,12 +40,6 @@ pub struct DownloadMeta {
     pub game_version: String,
     pub loader: String,
     pub dependent_on: Option<String>,
-}
-
-impl DownloadMeta {
-    pub fn to_header_value(&self) -> String {
-        serde_json::to_string(self).unwrap_or_default()
-    }
 }
 
 #[derive(Debug)]
@@ -601,7 +593,7 @@ async fn fetch_advanced_with_client_and_progress(
     json_body: Option<serde_json::Value>,
     bytes_body: Option<Bytes>,
     header: Option<(&str, &str)>,
-    download_meta: Option<&DownloadMeta>,
+    _download_meta: Option<&DownloadMeta>,
     loading_bar: Option<(&LoadingBarId, f64)>,
     uri_path: Option<&'static str>,
     semaphore: &FetchSemaphore,
@@ -624,9 +616,6 @@ async fn fetch_advanced_with_client_and_progress(
     } else {
         None
     };
-
-    let download_meta_header = download_meta
-        .map(|m| (DOWNLOAD_META_HEADER.to_string(), m.to_header_value()));
 
     for attempt in 1..=(FETCH_ATTEMPTS + 1) {
         if is_api_url {
@@ -658,14 +647,16 @@ async fn fetch_advanced_with_client_and_progress(
             req = req.header("Authorization", &creds.session);
         }
 
-        if let Some((name, value)) = &download_meta_header {
-            tracing::debug!("Sending download analytics: {value}");
-            req = req.header(name.as_str(), value.as_str());
-        }
-
+        let mut net_log =
+            crate::util::net_log::start(method.as_str(), url, attempt as u32);
         let result = req.send().await;
         match result {
             Ok(resp) => {
+                net_log.response(
+                    resp.status().as_u16(),
+                    resp.content_length(),
+                    resp.headers(),
+                );
                 if is_api_url
                     && let Some(error) =
                         GLOBAL_API_RATE_LIMIT.handle_response(&resp)
@@ -750,6 +741,7 @@ async fn fetch_advanced_with_client_and_progress(
                 };
 
                 if let Ok(bytes) = bytes {
+                    net_log.body(bytes.len() as u64);
                     if let Some(sha1) = sha1 {
                         let hash = sha1_async(bytes.clone()).await?;
                         if &*hash != sha1 {
@@ -778,8 +770,12 @@ async fn fetch_advanced_with_client_and_progress(
                     return Err(err.into());
                 }
             }
-            Err(_) if attempt <= FETCH_ATTEMPTS => continue,
+            Err(err) if attempt <= FETCH_ATTEMPTS => {
+                net_log.failed(&err);
+                continue;
+            }
             Err(err) => {
+                net_log.failed(&err);
                 return Err(err.into());
             }
         }
@@ -861,28 +857,6 @@ pub async fn fetch_mirrors_with_progress(
     unreachable!()
 }
 
-/// Posts a JSON to a URL
-#[tracing::instrument(skip(json_body, semaphore))]
-pub async fn post_json(
-    url: &str,
-    json_body: serde_json::Value,
-    semaphore: &FetchSemaphore,
-    exec: impl sqlx::Executor<'_, Database = sqlx::Sqlite>,
-) -> crate::Result<()> {
-    let _permit = semaphore.0.acquire().await?;
-
-    let mut req = INSECURE_REQWEST_CLIENT.post(url).json(&json_body);
-
-    if let Some(creds) =
-        crate::state::ModrinthCredentials::get_active(exec).await?
-    {
-        req = req.header("Authorization", &creds.session);
-    }
-
-    req.send().await?.error_for_status()?;
-    Ok(())
-}
-
 pub async fn read_json<T>(
     path: &Path,
     semaphore: &IoSemaphore,
@@ -945,7 +919,7 @@ pub async fn copy(
 
 pub async fn sha1_async(bytes: Bytes) -> crate::Result<String> {
     let hash = tokio::task::spawn_blocking(move || {
-        sha1_smol::Sha1::from(bytes).hexdigest()
+        crate::util::sha1::Sha1::from(&bytes[..]).hexdigest()
     })
     .await?;
 
@@ -972,7 +946,7 @@ pub async fn sha1_file_async_with_progress(
         .await
         .map_err(|e| IOError::with_path(e, path))?
         .len();
-    let mut hasher = sha1_smol::Sha1::new();
+    let mut hasher = crate::util::sha1::Sha1::new();
     let mut size = 0;
     let mut buffer = vec![0; 262144];
 
@@ -990,7 +964,7 @@ pub async fn sha1_file_async_with_progress(
         progress(size, total)?;
     }
 
-    Ok((size, hasher.digest().to_string()))
+    Ok((size, hasher.hexdigest()))
 }
 
 #[cfg(test)]

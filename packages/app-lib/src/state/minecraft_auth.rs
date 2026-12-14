@@ -67,6 +67,13 @@ pub enum MinecraftAuthenticationError {
         source: serde_json::Error,
         status_code: StatusCode,
     },
+    #[error(
+        "Mojang is limiting login requests (HTTP 429) during step {step:?}. Wait {retry_after} seconds and try again. Accounts that are already signed in still launch."
+    )]
+    RateLimited {
+        step: MinecraftAuthStep,
+        retry_after: u64,
+    },
     #[error("Request failed during step {step:?}: {source}")]
     Request {
         step: MinecraftAuthStep,
@@ -533,6 +540,15 @@ impl Credentials {
                     ) = *err.raw
                         && (source.is_connect() || source.is_timeout())
                     {
+                        return Ok(Some(creds));
+                    }
+
+                    if matches!(
+                        &*err.raw,
+                        ErrorKind::MinecraftAuthenticationError(
+                            MinecraftAuthenticationError::RateLimited { .. }
+                        )
+                    ) {
                         return Ok(Some(creds));
                     }
 
@@ -1204,6 +1220,13 @@ async fn minecraft_token(
 
     let token = token.token;
 
+    if let Some(retry_after) = login_blocked_for() {
+        return Err(MinecraftAuthenticationError::RateLimited {
+            step: MinecraftAuthStep::MinecraftToken,
+            retry_after,
+        });
+    }
+
     let res = auth_retry(|| {
         INSECURE_REQWEST_CLIENT
             .post("https://api.minecraftservices.com/launcher/login")
@@ -1222,12 +1245,63 @@ async fn minecraft_token(
     })?;
 
     let status = res.status();
+    let retry_after = res
+        .headers()
+        .get(reqwest::header::RETRY_AFTER)
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_owned);
     let text = res.text().await.map_err(|source| {
         MinecraftAuthenticationError::Request {
             source,
             step: MinecraftAuthStep::MinecraftToken,
         }
     })?;
+
+    read_minecraft_token(status, retry_after.as_deref(), text)
+}
+
+const LOGIN_RATE_LIMIT_FALLBACK_SECS: u64 = 120;
+const LOGIN_RATE_LIMIT_MAX_SECS: u64 = 3600;
+
+/// When Mojang answered 429, no login request goes out until this moment.
+/// Asking again earlier only extends the block.
+static LOGIN_BLOCKED_UNTIL: std::sync::Mutex<Option<std::time::Instant>> =
+    std::sync::Mutex::new(None);
+
+fn retry_after_seconds(header: Option<&str>) -> u64 {
+    header
+        .and_then(|value| value.trim().parse::<u64>().ok())
+        .unwrap_or(LOGIN_RATE_LIMIT_FALLBACK_SECS)
+        .clamp(1, LOGIN_RATE_LIMIT_MAX_SECS)
+}
+
+fn login_blocked_for() -> Option<u64> {
+    let until = (*LOGIN_BLOCKED_UNTIL.lock().ok()?)?;
+    let left = until.checked_duration_since(std::time::Instant::now())?;
+    Some(left.as_secs().max(1))
+}
+
+fn block_login_for(seconds: u64) {
+    if let Ok(mut until) = LOGIN_BLOCKED_UNTIL.lock() {
+        *until = Some(
+            std::time::Instant::now() + std::time::Duration::from_secs(seconds),
+        );
+    }
+}
+
+fn read_minecraft_token(
+    status: StatusCode,
+    retry_after: Option<&str>,
+    text: String,
+) -> Result<MinecraftToken, MinecraftAuthenticationError> {
+    if status == StatusCode::TOO_MANY_REQUESTS {
+        let seconds = retry_after_seconds(retry_after);
+        block_login_for(seconds);
+        return Err(MinecraftAuthenticationError::RateLimited {
+            step: MinecraftAuthStep::MinecraftToken,
+            retry_after: seconds,
+        });
+    }
 
     serde_json::from_str(&text).map_err(|source| {
         MinecraftAuthenticationError::DeserializeResponse {
@@ -1689,4 +1763,56 @@ fn generate_oauth_challenge() -> String {
 
     let bytes: Vec<u8> = (0..64).map(|_| rng.r#gen::<u8>()).collect();
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+#[cfg(test)]
+mod rate_limit_tests {
+    use super::*;
+
+    #[test]
+    fn a_429_is_a_rate_limit_and_blocks_new_login_requests() {
+        let body = "{\n  \"path\" : \"/launcher/login\"\n}".to_string();
+
+        let err = read_minecraft_token(
+            StatusCode::TOO_MANY_REQUESTS,
+            Some("45"),
+            body,
+        )
+        .err()
+        .unwrap();
+        assert!(matches!(
+            err,
+            MinecraftAuthenticationError::RateLimited {
+                retry_after: 45,
+                ..
+            }
+        ));
+        assert!(err.to_string().contains("Wait 45 seconds"));
+
+        let left = login_blocked_for().unwrap();
+        assert!((1..=45).contains(&left));
+
+        *LOGIN_BLOCKED_UNTIL.lock().unwrap() = None;
+        assert_eq!(login_blocked_for(), None);
+    }
+
+    #[test]
+    fn retry_after_falls_back_and_is_capped() {
+        assert_eq!(retry_after_seconds(None), 120);
+        assert_eq!(retry_after_seconds(Some("soon")), 120);
+        assert_eq!(retry_after_seconds(Some(" 30 ")), 30);
+        assert_eq!(retry_after_seconds(Some("999999")), 3600);
+        assert_eq!(retry_after_seconds(Some("0")), 1);
+    }
+
+    #[test]
+    fn a_good_response_still_parses() {
+        let token = read_minecraft_token(
+            StatusCode::OK,
+            None,
+            r#"{"access_token":"abc","expires_in":86400}"#.to_string(),
+        )
+        .unwrap();
+        assert_eq!(token.access_token, "abc");
+    }
 }

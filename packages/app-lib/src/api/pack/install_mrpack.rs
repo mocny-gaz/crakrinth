@@ -233,7 +233,7 @@ where
     R: futures_lite::io::AsyncBufRead + Unpin,
 {
     let expected_crc32 = reader.entry().crc32();
-    let mut hasher = sha1_smol::Sha1::new();
+    let mut hasher = crate::util::sha1::Sha1::new();
     let mut size = 0;
     let mut buffer = vec![0; 262144];
 
@@ -256,7 +256,7 @@ where
         return Err(async_zip::error::ZipError::CRC32CheckError.into());
     }
 
-    Ok((size, hasher.digest().to_string()))
+    Ok((size, hasher.hexdigest()))
 }
 
 pub(crate) async fn get_external_files_from_mrpack(
@@ -422,7 +422,7 @@ where
     let mut file = tokio::fs::File::create(&temp_path)
         .await
         .map_err(|e| io::IOError::with_path(e, &temp_path))?;
-    let mut hasher = sha1_smol::Sha1::new();
+    let mut hasher = crate::util::sha1::Sha1::new();
     let mut size = 0;
     let mut buffer = vec![0; 262144];
 
@@ -458,7 +458,7 @@ where
         io::IOError::with_path(error, path)
     })?;
 
-    Ok((size, hasher.digest().to_string()))
+    Ok((size, hasher.hexdigest()))
 }
 
 pub(crate) async fn install_zipped_mrpack_files_with_reporter(

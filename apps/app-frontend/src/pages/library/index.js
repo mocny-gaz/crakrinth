@@ -1,8 +1,6 @@
-import Custom from './Custom.vue'
-import Downloaded from './Downloaded.vue'
-import Index from './Index.vue'
-import Modpacks from './Modpacks.vue'
-import Overview from './Overview.vue'
-import Servers from './Servers.vue'
-
-export { Custom, Downloaded, Index, Modpacks, Overview, Servers }
+export const Custom = () => import('./Custom.vue')
+export const Downloaded = () => import('./Downloaded.vue')
+export const Index = () => import('./Index.vue')
+export const Modpacks = () => import('./Modpacks.vue')
+export const Overview = () => import('./Overview.vue')
+export const Servers = () => import('./Servers.vue')

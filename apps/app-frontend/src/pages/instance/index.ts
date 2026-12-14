@@ -1,8 +1,6 @@
-import Content from './content/index.vue'
-import Files from './files/index.vue'
-import Index from './layout.vue'
-import Logs from './logs/index.vue'
-import Share from './share/index.vue'
-import Worlds from './worlds/index.vue'
-
-export { Content, Files, Index, Logs, Share, Worlds }
+export const Content = () => import('./content/index.vue')
+export const Files = () => import('./files/index.vue')
+export const Index = () => import('./layout.vue')
+export const Logs = () => import('./logs/index.vue')
+export const Share = () => import('./share/index.vue')
+export const Worlds = () => import('./worlds/index.vue')

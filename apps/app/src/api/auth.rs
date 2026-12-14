@@ -39,7 +39,7 @@ pub async fn login<R: Runtime>(
         window.close()?;
     }
 
-    let window = tauri::WebviewWindowBuilder::new(
+    let sign_in_window = tauri::WebviewWindowBuilder::new(
         &app,
         "signin",
         tauri::WebviewUrl::External(flow.auth_request_uri.parse().map_err(
@@ -53,8 +53,22 @@ pub async fn login<R: Runtime>(
     )
     .title("Sign into Modrinth")
     .always_on_top(true)
-    .center()
-    .build()?;
+    .center();
+
+    // Windows that share one WebView2 profile must use the same browser
+    // arguments, so the sign in window takes them from the main window.
+    let browser_args = app
+        .config()
+        .app
+        .windows
+        .first()
+        .and_then(|window| window.additional_browser_args.clone());
+    let sign_in_window = match &browser_args {
+        Some(args) => sign_in_window.additional_browser_args(args),
+        None => sign_in_window,
+    };
+
+    let window = sign_in_window.build()?;
 
     window.request_user_attention(Some(UserAttentionType::Critical))?;
 

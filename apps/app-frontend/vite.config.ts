@@ -1,7 +1,7 @@
 import vue from '@vitejs/plugin-vue'
 import { existsSync, readFileSync } from 'fs'
 import { resolve } from 'path'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import svgLoader from 'vite-svg-loader'
 
 import tauriConf from '../app/tauri.conf.json'
@@ -23,6 +23,27 @@ if (existsSync(envFilePath)) {
 		if (!(key in process.env)) {
 			process.env[key] = value
 		}
+	}
+}
+
+// Vite writes every image it meets while loading modules, also the ones that
+// tree shaking later leaves unused. Keep only the media that the built code names.
+function dropUnusedMedia(): Plugin {
+	return {
+		name: 'drop-unused-media',
+		apply: 'build',
+		generateBundle(_options, bundle) {
+			const text = Object.values(bundle)
+				.map((file) =>
+					file.type === 'chunk' ? file.code : typeof file.source === 'string' ? file.source : '',
+				)
+				.join('\n')
+			for (const [name, file] of Object.entries(bundle)) {
+				if (file.type !== 'asset' || !/\.(png|jpe?g|webp|gif|svg|gltf|glb)$/.test(name)) continue
+				if (!text.includes(name.slice(name.lastIndexOf('/') + 1)))
+					Reflect.deleteProperty(bundle, name)
+			}
+		},
 	}
 }
 
@@ -50,6 +71,7 @@ export default defineConfig({
 	},
 	plugins: [
 		vue(),
+		dropUnusedMedia(),
 		svgLoader({
 			svgoConfig: {
 				plugins: [
@@ -97,6 +119,14 @@ export default defineConfig({
 	envPrefix: ['VITE_', 'TAURI_', 'MODRINTH_', 'SHARED_INSTANCES_'],
 	build: {
 		rolldownOptions: {
+			treeshake: {
+				moduleSideEffects: [
+					{ test: /\.(css|scss)(\?|$)|type=style/, sideEffects: true },
+					{ test: /[\\/]packages[\\/]ui[\\/]src[\\/]/, sideEffects: false },
+					{ test: /[\\/]ace-builds[\\/]/, sideEffects: false },
+					{ test: /[\\/]utils[\\/]ace-(theme|mode-log)\.ts$/, sideEffects: false },
+				],
+			},
 			onwarn(warning, defaultHandler) {
 				if (warning.code === 'INEFFECTIVE_DYNAMIC_IMPORT') return
 				defaultHandler(warning)
