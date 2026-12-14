@@ -10,7 +10,10 @@ use governor::clock::{Clock, DefaultClock};
 use governor::{DefaultDirectRateLimiter, Quota, RateLimiter};
 use parking_lot::Mutex;
 use rand::Rng;
-use reqwest::Method;
+use reqwest::header::{
+    ACCEPT_RANGES, CONTENT_RANGE, ETAG, IF_RANGE, LAST_MODIFIED, RANGE,
+};
+use reqwest::{Method, StatusCode};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
@@ -617,6 +620,11 @@ async fn fetch_advanced_with_client_and_progress(
         None
     };
 
+    // What an interrupted download already has, and the validator that lets
+    // the next attempt ask only for the rest.
+    let mut partial: Vec<u8> = Vec::new();
+    let mut resume: Option<String> = None;
+
     for attempt in 1..=(FETCH_ATTEMPTS + 1) {
         if is_api_url {
             GLOBAL_API_RATE_LIMIT.check()?;
@@ -647,6 +655,15 @@ async fn fetch_advanced_with_client_and_progress(
             req = req.header("Authorization", &creds.session);
         }
 
+        if let Some(validator) = &resume
+            && !partial.is_empty()
+            && method == Method::GET
+        {
+            req = req
+                .header(RANGE, format!("bytes={}-", partial.len()))
+                .header(IF_RANGE, validator.as_str());
+        }
+
         let mut net_log =
             crate::util::net_log::start(method.as_str(), url, attempt as u32);
         let result = req.send().await;
@@ -674,6 +691,33 @@ async fn fetch_advanced_with_client_and_progress(
                     }
                 }
 
+                let resumed = resp.status() == StatusCode::PARTIAL_CONTENT
+                    && !partial.is_empty()
+                    && content_range_start(resp.headers())
+                        == Some(partial.len() as u64);
+                if (resp.status() == StatusCode::RANGE_NOT_SATISFIABLE
+                    || resp.status() == StatusCode::PARTIAL_CONTENT && !resumed)
+                    && attempt <= FETCH_ATTEMPTS
+                {
+                    partial.clear();
+                    resume = None;
+                    continue;
+                }
+                if !resumed {
+                    partial.clear();
+                }
+                let validator = resp
+                    .headers()
+                    .get(ETAG)
+                    .or_else(|| resp.headers().get(LAST_MODIFIED))
+                    .and_then(|value| value.to_str().ok())
+                    .map(str::to_string);
+                let accepts_ranges = resp
+                    .headers()
+                    .get(ACCEPT_RANGES)
+                    .is_some_and(|value| value == "bytes");
+                let already = partial.len() as u64;
+
                 if resp.status().is_client_error()
                     || resp.status().is_server_error()
                 {
@@ -692,14 +736,15 @@ async fn fetch_advanced_with_client_and_progress(
                 let bytes: eyre::Result<Bytes> = if loading_bar.is_some()
                     || progress.is_some()
                 {
-                    let length = resp.content_length();
+                    let length = resp
+                        .content_length()
+                        .map(|remaining| remaining + already);
                     if let Some(total_size) = length {
                         use futures::StreamExt;
                         let mut stream = resp.bytes_stream();
 
                         async {
-                            let mut bytes = Vec::new();
-                            let mut downloaded = 0_u64;
+                            let mut downloaded = already;
 
                             while let Some(item) = stream.next().await {
                                 let chunk = item.wrap_err_with(|| {
@@ -709,7 +754,7 @@ async fn fetch_advanced_with_client_and_progress(
                                 })?;
 
                                 downloaded += chunk.len() as u64;
-                                bytes.extend_from_slice(&chunk);
+                                partial.extend_from_slice(&chunk);
 
                                 if let Some((bar, total)) = &loading_bar {
                                     emit_loading(
@@ -726,7 +771,7 @@ async fn fetch_advanced_with_client_and_progress(
                                 }
                             }
 
-                            Ok(Bytes::from(bytes))
+                            Ok(Bytes::from(std::mem::take(&mut partial)))
                         }
                         .await
                     } else {
@@ -765,6 +810,15 @@ async fn fetch_advanced_with_client_and_progress(
 
                     return Ok(bytes);
                 } else if attempt <= FETCH_ATTEMPTS {
+                    resume = if method == Method::GET
+                        && accepts_ranges
+                        && !partial.is_empty()
+                    {
+                        validator
+                    } else {
+                        partial.clear();
+                        None
+                    };
                     continue;
                 } else if let Err(err) = bytes {
                     return Err(err.into());
@@ -782,6 +836,17 @@ async fn fetch_advanced_with_client_and_progress(
     }
 
     unreachable!()
+}
+
+fn content_range_start(headers: &reqwest::header::HeaderMap) -> Option<u64> {
+    let value = headers.get(CONTENT_RANGE)?.to_str().ok()?;
+    value
+        .strip_prefix("bytes ")?
+        .split('-')
+        .next()?
+        .trim()
+        .parse()
+        .ok()
 }
 
 /// Downloads a file from specified mirrors
@@ -1121,5 +1186,143 @@ mod tests {
                 "Should be less than 15 minutes (attempt {i})"
             ); // less than 15 minutes
         }
+    }
+
+    #[test]
+    fn content_range_start_reads_the_first_byte() {
+        let mut headers = reqwest::header::HeaderMap::new();
+        assert_eq!(content_range_start(&headers), None);
+        headers.insert(CONTENT_RANGE, "bytes 400-999/1000".parse().unwrap());
+        assert_eq!(content_range_start(&headers), Some(400));
+        headers.insert(CONTENT_RANGE, "items 1-2/3".parse().unwrap());
+        assert_eq!(content_range_start(&headers), None);
+    }
+
+    #[tokio::test]
+    async fn an_interrupted_download_resumes_with_a_range_request() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::net::TcpListener;
+
+        let body: Vec<u8> = (0..1000u32).map(|i| (i % 251) as u8).collect();
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let served = body.clone();
+        let server = tokio::spawn(async move {
+            let mut requests = Vec::new();
+            for round in 0..2 {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                let mut buffer = vec![0u8; 4096];
+                let read = socket.read(&mut buffer).await.unwrap();
+                requests.push(
+                    String::from_utf8_lossy(&buffer[..read]).to_lowercase(),
+                );
+                if round == 0 {
+                    let head = "HTTP/1.1 200 OK\r\ncontent-length: 1000\r\netag: \"v1\"\r\naccept-ranges: bytes\r\nconnection: close\r\n\r\n";
+                    socket.write_all(head.as_bytes()).await.unwrap();
+                    socket.write_all(&served[..400]).await.unwrap();
+                } else {
+                    let head = "HTTP/1.1 206 Partial Content\r\ncontent-length: 600\r\ncontent-range: bytes 400-999/1000\r\netag: \"v1\"\r\nconnection: close\r\n\r\n";
+                    socket.write_all(head.as_bytes()).await.unwrap();
+                    socket.write_all(&served[400..]).await.unwrap();
+                }
+                socket.shutdown().await.ok();
+            }
+            requests
+        });
+
+        let pool = sqlx::SqlitePool::connect(":memory:").await.unwrap();
+        let semaphore = FetchSemaphore(Semaphore::new(1));
+        let mut progress = |_downloaded: u64,
+                            _total: u64|
+         -> Pin<
+            Box<dyn Future<Output = crate::Result<()>> + Send>,
+        > { Box::pin(async move { Ok(()) }) };
+        let result = fetch_advanced_with_client_and_progress(
+            Method::GET,
+            &format!("http://{address}/file.bin"),
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            &semaphore,
+            &pool,
+            &reqwest::Client::new(),
+            Some(&mut progress as &mut FetchProgressFn<'_>),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(result.as_ref(), &body[..]);
+        let requests = server.await.unwrap();
+        assert!(!requests[0].contains("range:"));
+        assert!(requests[1].contains("range: bytes=400-"));
+        assert!(requests[1].contains("if-range: \"v1\""));
+    }
+
+    #[tokio::test]
+    async fn a_server_that_ignores_the_range_sends_the_whole_file_again() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::net::TcpListener;
+
+        let body: Vec<u8> = (0..1000u32).map(|i| (i % 251) as u8).collect();
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let served = body.clone();
+        let server = tokio::spawn(async move {
+            let mut requests = Vec::new();
+            for round in 0..2 {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                let mut buffer = vec![0u8; 4096];
+                let read = socket.read(&mut buffer).await.unwrap();
+                requests.push(
+                    String::from_utf8_lossy(&buffer[..read]).to_lowercase(),
+                );
+                if round == 0 {
+                    let head = "HTTP/1.1 200 OK\r\ncontent-length: 1000\r\netag: \"v1\"\r\naccept-ranges: bytes\r\nconnection: close\r\n\r\n";
+                    socket.write_all(head.as_bytes()).await.unwrap();
+                    socket.write_all(&served[..400]).await.unwrap();
+                } else {
+                    let head = "HTTP/1.1 200 OK\r\ncontent-length: 1000\r\netag: \"v2\"\r\nconnection: close\r\n\r\n";
+                    socket.write_all(head.as_bytes()).await.unwrap();
+                    socket.write_all(&served).await.unwrap();
+                }
+                socket.shutdown().await.ok();
+            }
+            requests
+        });
+
+        let pool = sqlx::SqlitePool::connect(":memory:").await.unwrap();
+        let semaphore = FetchSemaphore(Semaphore::new(1));
+        let mut progress = |_downloaded: u64,
+                            _total: u64|
+         -> Pin<
+            Box<dyn Future<Output = crate::Result<()>> + Send>,
+        > { Box::pin(async move { Ok(()) }) };
+        let result = fetch_advanced_with_client_and_progress(
+            Method::GET,
+            &format!("http://{address}/file.bin"),
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            &semaphore,
+            &pool,
+            &reqwest::Client::new(),
+            Some(&mut progress as &mut FetchProgressFn<'_>),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(result.as_ref(), &body[..]);
+        let requests = server.await.unwrap();
+        assert!(!requests[0].contains("range:"));
+        assert!(requests[1].contains("range: bytes=400-"));
+        assert!(requests[1].contains("if-range: \"v1\""));
     }
 }
