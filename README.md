@@ -51,10 +51,6 @@ The app no longer sends analytics. Removed: Sentry, the PostHog hosts, the serve
 
 What the app still contacts: Modrinth for projects and versions, Mojang and Microsoft for sign in and game files, GitHub for updates, and CurseForge when you use it.
 
-## Network log
-
-For testing only, off by default. Start the app with `CRAKRINTH_NET_LOG=1` and it writes `network.jsonl` in the `launcher_logs` folder, one line per request, cache lookup and web view request such as an image, plus a line for each file taken from another launcher. A line has the host, the path with ids, project names, user names and file names replaced, the names of query keys without their values, the status, sizes, time, retries, the error type and whether the server sent an ETag. It never keeps headers, bodies, tokens, user names or file paths. It will be removed after testing.
-
 ## Offline and slow connections
 
 - The window opens without waiting for the network. The checks for Mojang, updates and a signed in Modrinth account run in the background.
@@ -63,11 +59,6 @@ For testing only, off by default. Start the app with `CRAKRINTH_NET_LOG=1` and i
 - Offline accounts never need the network.
 - When one lookup gives up on the network, the next lookups for 20 seconds answer from saved data at once. A refresh that failed waits 60 seconds. Version ids and tag lists stay fresh for a day, manifests and teams for 6 hours, projects for an hour.
 - Game assets and libraries that Modrinth App, Prism or the official launcher already have are read from their folders, checked against the SHA-1 of the manifest, and not downloaded again.
-
-## Problems
-
-- `Specified class path ... does not exist`: an instance that was imported has no Minecraft files in this app yet. The launch installs them first.
-- `429 Too Many Requests` at `/launcher/login`: Mojang limits logins. Wait the time the message gives. The app sends no new login request until then.
 
 ## Source
 
