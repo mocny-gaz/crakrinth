@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
+const CURSEFORGE_MIGRATION: i64 = 20261201120000;
 
 type Schema = BTreeMap<String, BTreeSet<String>>;
 
@@ -127,7 +128,24 @@ async fn prepare_inner(
         return Ok(stored);
     }
 
-    let known = sqlx::migrate!()
+    let migrator = sqlx::migrate!();
+
+    // one build shipped this file without its comments so both checksums exist
+    for migration in migrator
+        .migrations
+        .iter()
+        .filter(|migration| migration.version == CURSEFORGE_MIGRATION)
+    {
+        sqlx::query(
+            "UPDATE _sqlx_migrations SET checksum = ? WHERE version = ?",
+        )
+        .bind(&*migration.checksum)
+        .bind(migration.version)
+        .execute(pool)
+        .await?;
+    }
+
+    let known = migrator
         .migrations
         .iter()
         .map(|migration| migration.version)
@@ -373,6 +391,22 @@ mod tests {
         ] {
             sqlx::query(sql).execute(pool).await.unwrap();
         }
+    }
+
+    #[tokio::test]
+    async fn a_changed_curseforge_migration_still_opens() {
+        let pool = reference_pool().await.unwrap();
+        sqlx::query(
+            "UPDATE _sqlx_migrations SET checksum = x'00' WHERE version = ?",
+        )
+        .bind(CURSEFORGE_MIGRATION)
+        .execute(&pool)
+        .await
+        .unwrap();
+        assert!(sqlx::migrate!().run(&pool).await.is_err());
+
+        prepare_copy(&pool).await.unwrap();
+        sqlx::migrate!().run(&pool).await.unwrap();
     }
 
     #[tokio::test]
