@@ -325,7 +325,7 @@ fn duration_seconds_ceil(duration: Duration) -> u64 {
         .saturating_add(u64::from(duration.subsec_nanos() > 0))
 }
 
-fn reqwest_client_builder() -> reqwest::ClientBuilder {
+pub(crate) fn reqwest_client_builder() -> reqwest::ClientBuilder {
     reqwest::Client::builder()
         .connect_timeout(time::Duration::from_secs(15))
         .read_timeout(time::Duration::from_secs(30))
@@ -552,7 +552,7 @@ pub async fn fetch_advanced_with_progress(
 }
 
 /// Downloads a file with retry and checksum functionality
-#[tracing::instrument(skip(json_body, semaphore))]
+#[tracing::instrument(skip(json_body, header, semaphore))]
 #[allow(clippy::too_many_arguments)]
 pub async fn fetch_advanced_with_client(
     method: Method,
@@ -586,7 +586,7 @@ pub async fn fetch_advanced_with_client(
 }
 
 #[tracing::instrument(skip(
-    json_body, bytes_body, semaphore, client, progress
+    json_body, bytes_body, header, semaphore, client, progress
 ))]
 #[allow(clippy::too_many_arguments)]
 async fn fetch_advanced_with_client_and_progress(
@@ -620,8 +620,7 @@ async fn fetch_advanced_with_client_and_progress(
         None
     };
 
-    // What an interrupted download already has, and the validator that lets
-    // the next attempt ask only for the rest.
+    // partial bytes stay so the next attempt asks only for the rest
     let mut partial: Vec<u8> = Vec::new();
     let mut resume: Option<String> = None;
 

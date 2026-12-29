@@ -42,7 +42,6 @@ pub async fn cancel_directory_change<R: Runtime>(
     Ok(())
 }
 
-/// Whether the Discord status shows the world or server being played
 #[tauri::command]
 pub async fn settings_get_discord_friend_maker() -> Result<bool> {
     Ok(settings::get_discord_friend_maker().await?)
@@ -54,7 +53,6 @@ pub async fn settings_set_discord_friend_maker(enabled: bool) -> Result<()> {
     Ok(())
 }
 
-/// Writes the shareable settings to a file
 #[tauri::command]
 pub async fn settings_export_shared(
     path: &str,
@@ -64,7 +62,6 @@ pub async fn settings_export_shared(
     Ok(())
 }
 
-/// Reads a settings file without applying it
 #[tauri::command]
 pub async fn settings_preview_shared(
     path: &str,
@@ -72,7 +69,6 @@ pub async fn settings_preview_shared(
     Ok(settings::preview_shared_settings(path).await?)
 }
 
-/// Applies the chosen groups of a settings file
 #[tauri::command]
 pub async fn settings_import_shared(
     path: &str,

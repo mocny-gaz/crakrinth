@@ -198,8 +198,6 @@ const [categories, loaders, availableGameVersions] = await Promise.all([
 		.then(ref<Labrinth.Tags.v2.GameVersion[]>),
 ])
 
-// CurseForge as a second source of mods. The switch only exists on the mods tab, and the
-// other tabs always show Modrinth, but the choice is remembered when switching tabs.
 const contentSource = ref<ContentPlatform>(
 	route.query.src === 'curseforge' ? 'curseforge' : 'modrinth',
 )
@@ -223,7 +221,6 @@ const curseforgeCategoriesQuery = useQuery({
 	retry: false,
 })
 if (contentSource.value === 'curseforge' && curseforgeConfigured.value) {
-	// Selected categories in the address are only understood once the list is here
 	await curseforgeCategoriesQuery.suspense().catch(() => undefined)
 }
 const curseforgeCategories = computed(() => curseforgeCategoriesQuery.data.value ?? [])
@@ -250,6 +247,9 @@ const installedCurseforgeIds = ref<Set<number>>(new Set())
 const newlyInstalledCurseforgeIds = ref<Set<number>>(new Set())
 const hiddenCurseforgeIds = ref<Set<number>>(new Set())
 const installingCurseforgeIds = ref<Set<number>>(new Set())
+const allCurseforgeInstalledIds = computed(
+	() => new Set([...installedCurseforgeIds.value, ...newlyInstalledCurseforgeIds.value]),
+)
 const curseforgeInstallModal = ref<InstanceType<typeof CurseforgeInstallModal> | null>(null)
 const openCurseforgeSettings = inject(appSettingsModalOpenCurseforgeKey, null)
 const { installMod: installCurseforgeMod } = useCurseforgeInstall()
@@ -276,10 +276,7 @@ function syncHiddenInstanceProjectIds() {
 		...(installedProjectIds.value ?? []),
 		...newlyInstalled.value,
 	])
-	hiddenCurseforgeIds.value = new Set([
-		...installedCurseforgeIds.value,
-		...newlyInstalledCurseforgeIds.value,
-	])
+	hiddenCurseforgeIds.value = allCurseforgeInstalledIds.value
 	hiddenInstanceProjectIdsInitialized.value = true
 }
 
@@ -922,10 +919,6 @@ function isCurseforgeResult(result: { project_id?: string | null }): boolean {
 
 function toCurseforgeHit(project: CurseforgeProject): CurseforgeHit {
 	curseforgeProjects.set(project.project_id, project)
-	const installedIds = new Set([
-		...installedCurseforgeIds.value,
-		...newlyInstalledCurseforgeIds.value,
-	])
 	return {
 		version_id: '',
 		project_id: project.project_id,
@@ -950,7 +943,7 @@ function toCurseforgeHit(project: CurseforgeProject): CurseforgeHit {
 		featured_gallery: project.screenshots[0]?.thumbnail_url ?? project.screenshots[0]?.url ?? null,
 		color: null,
 		loaders: project.loaders,
-		installed: !!instance.value && installedIds.has(project.mod_id),
+		installed: !!instance.value && allCurseforgeInstalledIds.value.has(project.mod_id),
 		curseforge_mod_id: project.mod_id,
 	}
 }
@@ -976,11 +969,9 @@ function currentCurseforgeParams(): CurseforgeSearchParams {
 		)
 		.filter((id): id is number => id !== undefined)
 
-	// CurseForge filters by one version, one loader and one category per search
 	const tooMany = versions.length > 1 || modLoaders.length > 1 || categoryIds.length > 1
 	curseforgeNotice.value = tooMany ? formatMessage(messages.curseforgeSingleFilter) : null
 
-	// Quilt runs Fabric mods, and almost every mod CurseForge lists for it is a Fabric one
 	const loader = modLoaders[0] === 'quilt' ? 'fabric' : (modLoaders[0] ?? null)
 	const pageSize = searchState.maxResults.value
 	return {
@@ -1024,7 +1015,6 @@ async function searchCurseforge() {
 			per_page: result.page_size || pageSize,
 		}
 	} catch (error) {
-		// Shown under the source switch. A toast per keystroke would be worse than the problem.
 		curseforgeError.value = errorMessage(error)
 		return empty
 	}
@@ -1034,7 +1024,6 @@ function setContentSource(source: ContentPlatform) {
 	if (contentSource.value === source) return
 	contentSource.value = source
 
-	// Categories are different on each source. Version, loader, sort and the search text carry over.
 	const validCategories = new Set(
 		(source === 'curseforge' ? curseforgeTagCategories.value : (categories.value ?? [])).map(
 			(category) => category.name.toLowerCase(),
@@ -1064,13 +1053,6 @@ function markCurseforgeInstalled(modId: number) {
 	installedCurseforgeIds.value = new Set([...installedCurseforgeIds.value, modId])
 }
 
-function setCurseforgeInstalling(modId: number, installing: boolean) {
-	const next = new Set(installingCurseforgeIds.value)
-	if (installing) next.add(modId)
-	else next.delete(modId)
-	installingCurseforgeIds.value = next
-}
-
 function getCurseforgeCardActions(result: CurseforgeHit): CardAction[] {
 	const project = curseforgeProjects.get(result.project_id)
 	const modId = result.curseforge_mod_id
@@ -1093,9 +1075,7 @@ function getCurseforgeCardActions(result: CurseforgeHit): CardAction[] {
 	}
 
 	const isInstalling = installingCurseforgeIds.value.has(modId)
-	const isInstalled =
-		!!instance.value &&
-		(installedCurseforgeIds.value.has(modId) || newlyInstalledCurseforgeIds.value.has(modId))
+	const isInstalled = !!instance.value && allCurseforgeInstalledIds.value.has(modId)
 	return [
 		{
 			key: 'install',
@@ -1118,12 +1098,12 @@ function getCurseforgeCardActions(result: CurseforgeHit): CardAction[] {
 					await curseforgeInstallModal.value?.show(project)
 					return
 				}
-				setCurseforgeInstalling(modId, true)
+				installingCurseforgeIds.value.add(modId)
 				try {
 					const report = await installCurseforgeMod(instance.value.id, project)
 					if (report) markCurseforgeInstalled(modId)
 				} finally {
-					setCurseforgeInstalling(modId, false)
+					installingCurseforgeIds.value.delete(modId)
 				}
 			},
 		},
@@ -1165,12 +1145,10 @@ watch(contentSource, () => {
 	curseforgeNotice.value = null
 })
 
-// The key can be added or removed in the settings while this page is open
 watch(curseforgeConfigured, () => {
 	if (isCurseforge.value) void searchState.refreshSearch()
 })
 
-// Back and forward navigation changes the address, not the switch
 watch(
 	() => route.query.src,
 	(source) => {
@@ -1296,7 +1274,6 @@ provideBrowseManager({
 		if (isCurseforgeResult(result)) {
 			return {
 				path: `/curseforge/${result.project_id.slice('curseforge:'.length)}`,
-				// Lets the page lead back to this exact search
 				query: { ...getProjectBrowseQuery(), b: route.fullPath },
 			}
 		}

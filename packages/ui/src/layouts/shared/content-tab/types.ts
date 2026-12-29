@@ -52,7 +52,6 @@ export interface EmbeddedContentMetadata {
 
 export interface ContentCardTableItem {
 	id: string
-	/** Where the project comes from. Shown as a badge when set. */
 	platform?: 'modrinth' | 'curseforge' | null
 	project: ContentCardProject
 	projectLink?: string | RouteLocationRaw

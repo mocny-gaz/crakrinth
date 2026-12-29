@@ -41,7 +41,6 @@ pub async fn cancel_directory_change(
     Ok(())
 }
 
-/// Whether the Discord status shows the world or server being played
 #[tracing::instrument]
 pub async fn get_discord_friend_maker() -> crate::Result<bool> {
     let state = crate::State::get().await?;
@@ -101,8 +100,6 @@ async fn read_shared_settings(
     crate::state::settings_share::parse(&text)
 }
 
-/// Writes the shareable settings to a file. Accounts, keys, folders, hooks
-/// and environment variables are never part of it.
 #[tracing::instrument]
 pub async fn export_shared_settings(
     path: &str,
@@ -135,7 +132,6 @@ pub async fn export_shared_settings(
     Ok(())
 }
 
-/// Reads a settings file without applying anything
 #[tracing::instrument]
 pub async fn preview_shared_settings(
     path: &str,
@@ -144,7 +140,6 @@ pub async fn preview_shared_settings(
     Ok(crate::state::settings_share::preview(&file, notes))
 }
 
-/// Applies the chosen groups of a settings file
 #[tracing::instrument]
 pub async fn import_shared_settings(
     path: &str,

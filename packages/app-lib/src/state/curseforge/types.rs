@@ -1,23 +1,14 @@
-//! Types for the CurseForge Core API (v1) and for what the frontend receives.
-//!
-//! The raw types are deliberately forgiving: every field except the ids has a
-//! default, so a field that CurseForge adds, drops or returns as `null` never
-//! breaks a search.
-
 use serde::{Deserialize, Serialize};
 
 pub const GAME_ID_MINECRAFT: u32 = 432;
 pub const CLASS_ID_MODS: u32 = 6;
 
-/// Prefix of the project and file ids that the frontend and the content tab
-/// see, so a CurseForge id can never be mistaken for a Modrinth id.
 pub const ID_PREFIX: &str = "curseforge:";
 
 pub fn prefixed_id(id: u64) -> String {
     format!("{ID_PREFIX}{id}")
 }
 
-/// Parses `curseforge:123` or a bare `123`.
 pub fn parse_prefixed_id(value: &str) -> Option<u64> {
     value
         .strip_prefix(ID_PREFIX)
@@ -30,10 +21,6 @@ pub fn parse_prefixed_id(value: &str) -> Option<u64> {
 pub fn is_prefixed_id(value: &str) -> bool {
     value.starts_with(ID_PREFIX)
 }
-
-// ---------------------------------------------------------------------------
-// Raw API types
-// ---------------------------------------------------------------------------
 
 #[derive(Debug, Deserialize)]
 pub(crate) struct Envelope<T> {
@@ -194,10 +181,6 @@ pub struct CfMod {
     pub allow_mod_distribution: Option<bool>,
 }
 
-// ---------------------------------------------------------------------------
-// Types sent to the frontend
-// ---------------------------------------------------------------------------
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CategoryOut {
     pub id: u32,
@@ -226,7 +209,6 @@ pub struct ScreenshotOut {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProjectOut {
     pub mod_id: u64,
-    /// `curseforge:<mod id>`
     pub project_id: String,
     pub slug: String,
     pub title: String,
@@ -247,26 +229,22 @@ pub struct ProjectOut {
     pub issues_url: Option<String>,
     pub wiki_url: Option<String>,
     pub screenshots: Vec<ScreenshotOut>,
-    /// `false` when the author blocked downloads outside of CurseForge.
     pub allow_distribution: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FileOut {
     pub file_id: u64,
-    /// `curseforge:<file id>`
     pub version_id: String,
     pub mod_id: u64,
     pub display_name: String,
     pub file_name: String,
-    /// `release`, `beta` or `alpha`
     pub release_type: String,
     pub date: String,
     pub size: u64,
     pub downloads: u64,
     pub game_versions: Vec<String>,
     pub loaders: Vec<String>,
-    /// `false` when the file cannot be downloaded by the app.
     pub download_available: bool,
     pub sha1: Option<String>,
     pub required_dependencies: Vec<u64>,
@@ -292,12 +270,10 @@ pub struct SearchParams {
     pub query: String,
     #[serde(default)]
     pub game_version: Option<String>,
-    /// `fabric`, `forge`, `neoforge` or `quilt`
     #[serde(default)]
     pub loader: Option<String>,
     #[serde(default)]
     pub category_id: Option<u32>,
-    /// `relevance`, `downloads`, `follows`, `newest` or `updated`
     #[serde(default)]
     pub sort: String,
     #[serde(default)]
@@ -309,7 +285,6 @@ pub struct SearchParams {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct KeyStatus {
     pub configured: bool,
-    /// `user`, `build` or `none`
     pub source: String,
 }
 
@@ -332,8 +307,6 @@ pub struct InstallReport {
     pub file_id: u64,
     pub name: String,
     pub relative_path: String,
-    /// A mod with the same name may already be installed from another
-    /// source. Two copies of a mod stop the game from starting.
     pub possible_duplicate: bool,
     pub dependencies_installed: Vec<InstalledDependency>,
     pub dependencies_skipped: Vec<SkippedDependency>,

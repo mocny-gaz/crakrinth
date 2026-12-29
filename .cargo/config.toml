@@ -4,3 +4,6 @@ rustflags = ["-C", "link-args=/STACK:16777220"]
 
 [target.x86_64-pc-windows-msvc]
 linker = "rust-lld"
+
+[env]
+RUST_MIN_STACK = "134217728"

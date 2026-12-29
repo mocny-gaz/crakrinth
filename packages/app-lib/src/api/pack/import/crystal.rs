@@ -1,13 +1,3 @@
-//! Import from Crystal Launcher.
-//!
-//! Crystal Launcher keeps each instance as a plain Minecraft folder:
-//! `<launcher folder>/instances/<instance id>/.minecraft`. Public game logs
-//! and a sandbox run of its installer show that layout, but it has not been
-//! checked against a current install, so nothing here relies on a Crystal
-//! specific metadata file. The Minecraft version and the mod loader are read
-//! from the standard version files in `.minecraft/versions`, and the launcher
-//! folder is searched in the places it is known to live.
-
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -26,8 +16,6 @@ use crate::{
 
 use super::get_all_subfiles;
 
-/// Folders inside `.minecraft` that the app creates itself or that only hold
-/// caches. Copying them would add gigabytes and can break the new instance.
 const SKIPPED_TOP_LEVEL: &[&str] = &[
     "versions",
     "libraries",
@@ -45,8 +33,6 @@ const SKIPPED_TOP_LEVEL: &[&str] = &[
     "usernamecache.json",
 ];
 
-/// Folder names Crystal Launcher has been seen in, relative to the data
-/// directory (`%APPDATA%` on Windows).
 const KNOWN_FOLDERS: &[&[&str]] = &[
     &["Crystal-Launcher"],
     &["Crystal Launcher", "Crystal-Launcher"],
@@ -75,7 +61,6 @@ struct LibraryJson {
     name: Option<String>,
 }
 
-/// The launcher folder, when it exists in one of the known places.
 pub fn default_path() -> Option<PathBuf> {
     let data = dirs::data_dir()?;
     KNOWN_FOLDERS
@@ -92,12 +77,10 @@ fn dotminecraft_of(instance_folder: &Path) -> PathBuf {
     instance_folder.join(".minecraft")
 }
 
-/// An instance folder counts when it has a `.minecraft` folder.
 pub async fn is_valid_crystal(instance_folder: PathBuf) -> bool {
     tokio::fs::metadata(dotminecraft_of(&instance_folder))
         .await
-        .map(|meta| meta.is_dir())
-        .unwrap_or(false)
+        .is_ok_and(|meta| meta.is_dir())
 }
 
 fn leading_game_version(id: &str) -> Option<String> {
@@ -126,25 +109,22 @@ fn loader_from_libraries(
             return Some((ModLoader::NeoForge, Some(version.to_string())));
         }
         if let Some(version) = name.strip_prefix("net.neoforged:forge:") {
-            // 1.20.1-47.1.106
             let version = version.rsplit('-').next().unwrap_or(version);
             return Some((ModLoader::NeoForge, Some(version.to_string())));
         }
     }
-    for name in &names {
-        if let Some(version) = name.strip_prefix("org.quiltmc:quilt-loader:") {
-            return Some((ModLoader::Quilt, Some(version.to_string())));
-        }
-    }
-    for name in &names {
-        if let Some(version) = name.strip_prefix("net.fabricmc:fabric-loader:")
+    for (prefix, loader) in [
+        ("org.quiltmc:quilt-loader:", ModLoader::Quilt),
+        ("net.fabricmc:fabric-loader:", ModLoader::Fabric),
+    ] {
+        if let Some(version) =
+            names.iter().find_map(|name| name.strip_prefix(prefix))
         {
-            return Some((ModLoader::Fabric, Some(version.to_string())));
+            return Some((loader, Some(version.to_string())));
         }
     }
     for name in &names {
         if let Some(version) = name.strip_prefix("net.minecraftforge:forge:") {
-            // 1.18.2-40.1.52, or 1.7.10-10.13.4.1614-1.7.10 on old versions
             let version = version
                 .split_once('-')
                 .map(|(_, rest)| rest.split('-').next().unwrap_or(rest))
@@ -170,7 +150,6 @@ fn loader_from_id(id: &str) -> Option<ModLoader> {
     }
 }
 
-/// What one version file says about the game it starts.
 fn detect_from_json(
     folder_name: &str,
     json: &VersionJson,
@@ -202,8 +181,6 @@ fn detect_from_json(
     })
 }
 
-/// The version the instance last used: a modded version wins over a plain
-/// one, and among equals the most recently written file wins.
 pub async fn detect_version(dotminecraft: &Path) -> Option<DetectedVersion> {
     let versions = dotminecraft.join("versions");
     let mut dir = tokio::fs::read_dir(&versions).await.ok()?;
@@ -234,13 +211,9 @@ pub async fn detect_version(dotminecraft: &Path) -> Option<DetectedVersion> {
             .unwrap_or(SystemTime::UNIX_EPOCH);
         let modded = detected.loader != ModLoader::Vanilla;
 
-        let better = match &best {
-            None => true,
-            Some((best_modded, best_written, _)) => {
-                (modded, written) > (*best_modded, *best_written)
-            }
-        };
-        if better {
+        if best.as_ref().is_none_or(|(best_modded, best_written, _)| {
+            (modded, written) > (*best_modded, *best_written)
+        }) {
             best = Some((modded, written, detected));
         }
     }
@@ -253,7 +226,6 @@ fn is_skipped(top_level: &str) -> bool {
         .any(|skipped| skipped.eq_ignore_ascii_case(top_level))
 }
 
-/// Every file of `.minecraft` that should come along.
 async fn files_to_copy(dotminecraft: &Path) -> crate::Result<Vec<PathBuf>> {
     let mut files = Vec::new();
     let mut dir = tokio::fs::read_dir(dotminecraft).await.map_err(|error| {
@@ -296,7 +268,6 @@ pub async fn import_crystal(
     })?;
 
     let loader_version = if detected.loader != ModLoader::Vanilla {
-        // The exact version may no longer be listed. The newest one is used then.
         match crate::launcher::get_loader_version_from_profile(
             &detected.game_version,
             detected.loader,
@@ -600,7 +571,6 @@ mod tests {
             ),
         )
         .await;
-        // A file that is not a version at all must not break the scan
         write("broken", "not json".to_string()).await;
 
         let found = detect_version(&dot).await.unwrap();

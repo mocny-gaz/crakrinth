@@ -1,5 +1,3 @@
-//! CurseForge as a second source of mods.
-
 pub use crate::state::curseforge::{
     CategoryOut, FileOut, FilesOut, InstallReport, KeyStatus, ProjectOut,
     SearchOut, SearchParams,
@@ -11,7 +9,6 @@ pub async fn key_status() -> crate::Result<KeyStatus> {
     crate::state::curseforge::key_status(&state.pool).await
 }
 
-/// Saves the API key. An empty key removes the saved one.
 #[tracing::instrument(skip(key))]
 pub async fn set_api_key(key: Option<String>) -> crate::Result<KeyStatus> {
     let state = crate::State::get().await?;
@@ -62,7 +59,6 @@ pub async fn get_files(
     .await
 }
 
-/// Mod ids of the instance's files that came from CurseForge.
 #[tracing::instrument]
 pub async fn installed_mod_ids(instance_id: &str) -> crate::Result<Vec<u64>> {
     crate::state::curseforge::installed_mod_ids(instance_id).await

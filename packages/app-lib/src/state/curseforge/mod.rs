@@ -1,5 +1,3 @@
-//! CurseForge as a second source of mods next to Modrinth.
-
 mod client;
 mod content;
 mod mapping;
@@ -20,8 +18,6 @@ use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 use tokio::sync::Mutex;
 
-/// A key compiled into the build by the maintainers of this fork. A key the
-/// user enters in the settings always wins over it.
 const BUILD_KEY: Option<&str> = option_env!("CURSEFORGE_API_KEY");
 const CATEGORY_TTL: Duration = Duration::from_secs(30 * 60);
 
@@ -32,7 +28,6 @@ fn input_error(message: impl Into<String>) -> crate::Error {
     crate::ErrorKind::InputError(message.into()).into()
 }
 
-/// Cleans up a pasted key and rejects text that cannot be one.
 pub fn normalize_api_key(raw: &str) -> crate::Result<String> {
     let key = raw
         .trim()
@@ -79,7 +74,6 @@ pub async fn key_status(pool: &SqlitePool) -> crate::Result<KeyStatus> {
     })
 }
 
-/// Saves the key, or removes the saved key when `key` is empty or `None`.
 pub async fn set_api_key(
     pool: &SqlitePool,
     key: Option<&str>,
@@ -170,7 +164,6 @@ pub async fn get_files(
     page_size: u32,
 ) -> crate::Result<FilesOut> {
     let client = client(pool).await?;
-    // Quilt also runs Fabric files, so the loader is filtered after the fact
     let quilt = loader.is_some_and(|l| l.eq_ignore_ascii_case("quilt"));
     let server_loader = if quilt { None } else { loader };
     let (files, total) = client
@@ -216,8 +209,6 @@ pub async fn install(
     .await
 }
 
-/// Checks CurseForge for newer files. Quietly does nothing without a key, so
-/// Modrinth update checks never depend on it.
 pub(crate) async fn refresh_updates_if_configured(
     instance_id: &str,
     state: &crate::State,
@@ -269,7 +260,6 @@ mod tests {
         sqlx::migrate!().run(&pool).await.unwrap();
 
         let before = key_status(&pool).await.unwrap();
-        // The test build has no compiled key unless the environment sets one
         assert_eq!(before.configured, build_key().is_some());
 
         let key = "0123456789abcdef0123456789abcdef";
@@ -278,7 +268,6 @@ mod tests {
         assert_eq!(status.source, "user");
 
         assert!(set_api_key(&pool, Some("bad key")).await.is_err());
-        // A rejected key leaves the saved one alone
         assert_eq!(key_status(&pool).await.unwrap().source, "user");
 
         let status = set_api_key(&pool, Some("   ")).await.unwrap();

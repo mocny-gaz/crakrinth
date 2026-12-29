@@ -206,7 +206,6 @@ pub async fn login_finish(
 
 const OFFLINE_REFRESH_TOKEN: &str = "offline";
 
-/// Vanilla offline-mode UUID: MD5 of `OfflinePlayer:<name>` as a version 3 UUID.
 fn offline_uuid(name: &str) -> Uuid {
     let mut hash: [u8; 16] =
         md5::Md5::digest(format!("OfflinePlayer:{name}")).into();
@@ -1263,8 +1262,6 @@ async fn minecraft_token(
 const LOGIN_RATE_LIMIT_FALLBACK_SECS: u64 = 120;
 const LOGIN_RATE_LIMIT_MAX_SECS: u64 = 3600;
 
-/// When Mojang answered 429, no login request goes out until this moment.
-/// Asking again earlier only extends the block.
 static LOGIN_BLOCKED_UNTIL: std::sync::Mutex<Option<std::time::Instant>> =
     std::sync::Mutex::new(None);
 

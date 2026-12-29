@@ -254,7 +254,6 @@ const props = defineProps<{
 	environment?: ProjectCardEnvironmentValue
 	status?: ProjectStatus
 	maxTags?: number
-	/** Shown as a badge when the project comes from somewhere other than Modrinth */
 	source?: 'modrinth' | 'curseforge'
 }>()
 

@@ -86,7 +86,6 @@ export async function cancel_directory_change(): Promise<void> {
 	return await invoke('plugin:settings|cancel_directory_change')
 }
 
-/** Whether the Discord status shows the world or server being played */
 export async function get_discord_friend_maker(): Promise<boolean> {
 	return await invoke('plugin:settings|settings_get_discord_friend_maker')
 }
@@ -97,7 +96,6 @@ export async function set_discord_friend_maker(enabled: boolean): Promise<void> 
 
 export type SharedSettingsGroup = 'appearance' | 'behavior' | 'game' | 'performance' | 'features'
 
-/** Settings the frontend keeps itself, passed along with an export and handed back by an import */
 export interface SharedUiSettings {
 	accent_color: string | null
 	modrinth_account_enabled: boolean | null

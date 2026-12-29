@@ -60,8 +60,6 @@ async function fetchInstances() {
 	installedModpacksFilter.value = filters.join(' AND ')
 }
 
-// The featured rows come from the network. They must never hold the page back, and being
-// offline or on a very slow connection just leaves them out.
 async function fetchFeaturedModpacks() {
 	try {
 		const response = await get_search_results(

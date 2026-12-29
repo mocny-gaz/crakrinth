@@ -22,8 +22,6 @@ pub struct ContentItem {
     pub date_added: Option<String>,
     pub source_kind: Option<ContentSourceKind>,
     pub embedded_metadata: Option<EmbeddedContentMetadata>,
-    /// Where the project metadata comes from. `None` for files that are not
-    /// linked to any platform.
     #[serde(default)]
     pub platform: Option<ContentPlatform>,
 }

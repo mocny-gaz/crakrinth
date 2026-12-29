@@ -1,5 +1,3 @@
-//! Small settings kept in `app_extra_settings`, next to the main settings.
-
 use sqlx::SqlitePool;
 
 pub const CURSEFORGE_API_KEY: &str = "curseforge.api_key";
@@ -100,7 +98,6 @@ mod tests {
         assert!(!get_bool(&pool, "flag", true).await.unwrap());
         set_bool(&pool, "flag", true).await.unwrap();
         assert!(get_bool(&pool, "flag", false).await.unwrap());
-        // Anything unreadable counts as unset
         set(&pool, "flag", "maybe").await.unwrap();
         assert!(get_bool(&pool, "flag", true).await.unwrap());
     }

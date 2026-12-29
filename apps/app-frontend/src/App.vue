@@ -994,7 +994,7 @@ function showDelayedUpdatePopup() {
 async function checkUpdates() {
 	if (!(await getSettings()).auto_download_updates) {
 		console.log('Skipping update check as automatic updates are off')
-		setTimeout(checkUpdates, 5 /* min */ * 60 /* sec */ * 1000 /* ms */)
+		setTimeout(checkUpdates, 5 * 60 * 1000)
 		return
 	}
 

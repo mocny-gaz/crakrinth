@@ -20,13 +20,11 @@ pub fn init<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
         .build()
 }
 
-/// Whether an API key is available, and where it comes from
 #[tauri::command]
 pub async fn curseforge_key_status() -> Result<KeyStatus> {
     Ok(theseus::curseforge::key_status().await?)
 }
 
-/// Saves the API key. An empty key removes the saved one.
 #[tauri::command]
 pub async fn curseforge_set_api_key(key: Option<String>) -> Result<KeyStatus> {
     Ok(theseus::curseforge::set_api_key(key).await?)

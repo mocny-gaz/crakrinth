@@ -158,7 +158,7 @@ async fn fetch_minecraft_file(
     }
 
     if let Some(hash) = sha1
-        && let Some(bytes) = super::reuse::find(url, hash).await
+        && let Some(bytes) = super::reuse::find(url, hash, expected_size).await
     {
         crate::util::net_log::reused(url, bytes.len() as u64);
         if let (Some(progress), Some(size)) = (&progress, expected_size) {

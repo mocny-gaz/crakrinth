@@ -1,5 +1,6 @@
 use crate::api::Result;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use tauri::http::HeaderValue;
 use tauri::http::header::ACCEPT;
 use tauri::{Manager, ResourceId, Runtime, Webview};
@@ -27,9 +28,6 @@ fn other_error<T>(message: String) -> Result<T> {
     Err(error.into())
 }
 
-/// Whether the running app can replace itself. Windows and macOS can. On Linux
-/// only an AppImage can: it is a single file that the updater swaps. A deb or
-/// rpm install belongs to the package manager.
 fn in_place_update_supported(is_linux: bool, running_appimage: bool) -> bool {
     !is_linux || running_appimage
 }
@@ -56,13 +54,10 @@ fn ensure_in_place_update_supported() -> Result<()> {
     )
 }
 
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 const RELEASE_URL_PREFIX: &str =
     "https://github.com/mocny-gaz/crakrinth/releases/download/";
 
-/// Looks up one specific release of the fork through the `latest.json` asset
-/// URL that GitHub lists for it. Any version other than the current one is
-/// accepted, so this covers downgrades, upgrades and newer fork builds of the
-/// current version.
 #[tauri::command]
 pub async fn check_app_version<R: Runtime>(
     webview: Webview<R>,
@@ -79,9 +74,10 @@ pub async fn check_app_version<R: Runtime>(
         return other_error("Invalid release URL".to_string());
     };
 
-    let Some(update) = webview
+    let Some(mut update) = webview
         .updater_builder()
         .endpoints(vec![url])?
+        .timeout(REQUEST_TIMEOUT)
         .version_comparator(|current, update| update.version != current)
         .build()?
         .check()
@@ -89,6 +85,9 @@ pub async fn check_app_version<R: Runtime>(
     else {
         return other_error("This version is already installed".to_string());
     };
+
+    // the limit is for the check only and must not cut off a slow download
+    update.timeout = None;
 
     Ok(AppVersionUpdate {
         version: update.version.clone(),
@@ -112,10 +111,9 @@ pub async fn get_update_size<R: Runtime>(
         );
     }
 
-    let mut request = ClientBuilder::new().user_agent(launcher_user_agent());
-    if let Some(timeout) = update.timeout {
-        request = request.timeout(timeout);
-    }
+    let mut request = ClientBuilder::new()
+        .user_agent(launcher_user_agent())
+        .timeout(update.timeout.unwrap_or(REQUEST_TIMEOUT));
     if let Some(ref proxy) = update.proxy {
         let proxy = reqwest::Proxy::all(proxy.as_str())?;
         request = request.proxy(proxy);

@@ -117,21 +117,18 @@ impl CacheValueType {
             CacheValueType::SearchResults | CacheValueType::SearchResultsV3 => {
                 10 * 60 // 10 minutes
             }
-            // A version id never changes, and the tag lists change rarely.
-            // After they expire the old value is still shown at once while a
-            // new one loads in the background.
             CacheValueType::Version
             | CacheValueType::VersionV3
             | CacheValueType::Categories
             | CacheValueType::ReportTypes
             | CacheValueType::Loaders
             | CacheValueType::GameVersions
-            | CacheValueType::DonationPlatforms => 24 * 60 * 60, // 1 day
+            | CacheValueType::DonationPlatforms => 24 * 60 * 60,
             CacheValueType::LoaderManifest
             | CacheValueType::MinecraftManifest
             | CacheValueType::Team
-            | CacheValueType::Organization => 6 * 60 * 60, // 6 hours
-            CacheValueType::Project | CacheValueType::ProjectV3 => 60 * 60, // 1 hour
+            | CacheValueType::Organization => 6 * 60 * 60,
+            CacheValueType::Project | CacheValueType::ProjectV3 => 60 * 60,
             _ => 30 * 60, // 30 minutes
         }
     }
@@ -878,16 +875,12 @@ impl CacheValue {
     }
 }
 
-/// Longest a lookup that tolerates missing data waits on the network
 const NETWORK_WAIT_LIMIT: std::time::Duration =
     std::time::Duration::from_secs(5);
 
-/// After one lookup gave up on the network, the next ones do not wait for it
-/// for this long. Without this, every lookup of a page waits on its own.
 const NETWORK_DEGRADED_FOR: std::time::Duration =
     std::time::Duration::from_secs(20);
 
-/// A background refresh that failed is not tried again for this long.
 const REFRESH_RETRY_AFTER: std::time::Duration =
     std::time::Duration::from_secs(60);
 
@@ -921,8 +914,6 @@ enum RefreshState {
     FailedUntil(std::time::Instant),
 }
 
-/// Keeps one background refresh per cache key in flight and pauses keys
-/// whose refresh failed.
 #[derive(Default)]
 struct RefreshGate {
     states: dashmap::DashMap<String, RefreshState>,
@@ -1233,9 +1224,6 @@ impl CachedEntry {
                 fetch_semaphore,
                 pool,
             );
-            // A very slow connection looks like a request that never ends. Callers that
-            // accept missing data do not wait for it: after a few seconds the keys are
-            // fetched in the background and the caller carries on without them.
             let res = if cache_behaviour
                 == CacheBehaviour::StaleWhileRevalidateSkipOffline
             {
@@ -1307,7 +1295,6 @@ impl CachedEntry {
                     .collect::<Vec<_>>();
                 tokio::task::spawn(async move {
                     let result = async {
-                        // TODO: if possible- find a way to do this without invoking state get
                         let state = crate::state::State::get().await?;
 
                         let values = Self::fetch_many(

@@ -1,11 +1,3 @@
-//! Installing, updating and listing CurseForge mods in instances.
-//!
-//! A CurseForge file is downloaded like any other file the user adds by hand:
-//! it goes through the normal content pipeline as an untracked local file. Its
-//! CurseForge identity is kept next to it, keyed by the file's SHA-1, and the
-//! content list reads that identity back to show the mod's name, icon, source
-//! badge and available update.
-
 use super::client::CurseforgeClient;
 use super::mapping::*;
 use super::store::{self, InstalledRow};
@@ -27,14 +19,11 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
-/// How long a cached "newest file" answer is trusted.
 const UPDATE_CHECK_TTL_SECONDS: i64 = 60 * 60;
-/// Longest wait for CurseForge in an explicit refresh.
 const REFRESH_TIMEOUT: Duration = Duration::from_secs(12);
 const MAX_DEPENDENCIES: usize = 20;
 const MAX_DEPENDENCY_DEPTH: usize = 3;
 
-/// Instances whose update check is already running in the background
 static REFRESHING: LazyLock<Mutex<HashSet<String>>> =
     LazyLock::new(|| Mutex::new(HashSet::new()));
 
@@ -71,6 +60,7 @@ async fn resolve_target(
 }
 
 fn installed_row(item: &CfMod, file: &CfFile, sha1: &str) -> InstalledRow {
+    let project = to_project_out(item);
     InstalledRow {
         sha1: sha1.to_ascii_lowercase(),
         mod_id: item.id as i64,
@@ -81,9 +71,9 @@ fn installed_row(item: &CfMod, file: &CfFile, sha1: &str) -> InstalledRow {
         } else {
             item.name.clone()
         },
-        icon_url: to_project_out(item).icon_url,
+        icon_url: project.icon_url,
         author: item.authors.first().map(|author| author.name.clone()),
-        website_url: to_project_out_website(item),
+        website_url: Some(project.website_url).filter(|url| !url.is_empty()),
         version_name: if file.display_name.is_empty() {
             file.file_name.clone()
         } else {
@@ -95,11 +85,6 @@ fn installed_row(item: &CfMod, file: &CfFile, sha1: &str) -> InstalledRow {
     }
 }
 
-fn to_project_out_website(item: &CfMod) -> Option<String> {
-    Some(to_project_out(item).website_url).filter(|url| !url.is_empty())
-}
-
-/// The URL a file can be downloaded from, or a message explaining why not.
 async fn resolve_download_url(
     client: &CurseforgeClient,
     item: &CfMod,
@@ -111,8 +96,6 @@ async fn resolve_download_url(
         return Ok(url.to_string());
     }
 
-    // The author may have disabled downloads outside of CurseForge. Asking
-    // the dedicated endpoint is the supported way to find out.
     if file.is_available
         && let Ok(url) = client.get_download_url(item.id, file.id).await
         && is_trusted_download_url(&url)
@@ -137,8 +120,6 @@ fn looks_like_archive(bytes: &[u8]) -> bool {
     bytes.len() > 4 && bytes.starts_with(b"PK")
 }
 
-/// Downloads `file` into the instance and records where it came from. Returns
-/// the new relative path and the file's SHA-1.
 async fn download_into_instance(
     instance_id: &str,
     client: &CurseforgeClient,
@@ -148,15 +129,14 @@ async fn download_into_instance(
 ) -> crate::Result<(String, String)> {
     let url = resolve_download_url(client, item, file).await?;
     let expected_sha1 = file_sha1(file);
-    let bytes = fetch::fetch(
-        &url,
-        expected_sha1.as_deref(),
-        None,
-        None,
-        &state.fetch_semaphore,
-        &state.pool,
-    )
-    .await?;
+    let bytes = client
+        .download(
+            &url,
+            expected_sha1.as_deref(),
+            &state.fetch_semaphore,
+            &state.pool,
+        )
+        .await?;
     if !looks_like_archive(&bytes) {
         return Err(input_error(
             "CurseForge sent a file that is not a mod archive. Try again.",
@@ -181,8 +161,6 @@ async fn download_into_instance(
     Ok((relative_path, sha1))
 }
 
-/// Swaps `old_path` for `new_path` the way a Modrinth version switch does:
-/// the disabled state carries over and companion files follow the rename.
 async fn replace_file(
     instance_id: &str,
     old_path: &str,
@@ -224,7 +202,6 @@ async fn files_for_target(
             .await?;
         files.extend(found);
     }
-    // `latestFiles` is already part of the mod response and costs nothing
     files.extend(item.latest_files.iter().cloned());
     Ok(files)
 }
@@ -266,8 +243,6 @@ async fn pick_file_for_target(
     )))
 }
 
-/// Names that identify what is installed, for spotting a dependency that is
-/// already there under another source.
 async fn installed_names(instance_id: &str, state: &State) -> Vec<String> {
     let Ok(items) = list_content(instance_id, None, None, state).await else {
         return Vec::new();
@@ -456,10 +431,6 @@ pub(crate) async fn install_mod(
         None => pick_file_for_target(client, &item, &target).await?,
     };
 
-    // Fail before anything is written if the file cannot be downloaded
-    resolve_download_url(client, &item, &file).await?;
-
-    // Checked before the new file lands, or it would match itself
     let possible_duplicate = existing.is_empty()
         && possibly_installed(
             &item.slug,
@@ -471,7 +442,6 @@ pub(crate) async fn install_mod(
         download_into_instance(instance_id, client, &item, &file, state)
             .await?;
 
-    // Replace the previous copies: two files of the same mod stop the game
     let mut final_path = new_path;
     for old in existing {
         if old.sha1 == new_sha1 {
@@ -497,7 +467,6 @@ pub(crate) async fn install_mod(
     })
 }
 
-/// Replaces the file at `project_path` with another file of the same mod.
 pub(crate) async fn switch_file(
     instance_id: &str,
     client: &CurseforgeClient,
@@ -526,7 +495,6 @@ pub(crate) async fn switch_file(
         replace_file(instance_id, project_path, new_path, state).await?
     };
 
-    // An update can add required mods. Failing to add one is not fatal.
     if let Err(error) =
         install_dependencies(instance_id, client, &file, &target, state).await
     {
@@ -554,15 +522,11 @@ fn needs_check(
     force: bool,
     now: i64,
 ) -> bool {
-    match check {
-        None => true,
-        Some(_) if force => true,
-        Some(check) => now - check.checked_at >= UPDATE_CHECK_TTL_SECONDS,
-    }
+    check.is_none_or(|check| {
+        force || now - check.checked_at >= UPDATE_CHECK_TTL_SECONDS
+    })
 }
 
-/// Looks up the newest file of every CurseForge mod in the instance whose
-/// cached answer is stale, and stores it.
 pub(crate) async fn refresh_updates(
     instance_id: &str,
     client: &CurseforgeClient,
@@ -622,7 +586,6 @@ async fn refresh_updates_for_target(
         )
         .await?;
     }
-    // A mod CurseForge no longer returns has nothing to update to
     for mod_id in stale.into_iter().filter(|id| !found.contains(id)) {
         store::set_update_check(
             &state.pool,
@@ -637,8 +600,6 @@ async fn refresh_updates_for_target(
     Ok(())
 }
 
-/// Files in the instance that have a newer CurseForge file, as
-/// `(relative_path, new_file_id)`.
 async fn pending_updates(
     instance_id: &str,
     target: &Target,
@@ -664,7 +625,6 @@ async fn pending_updates(
     Ok(updates)
 }
 
-/// The newest file id for a file path, from the cached update check.
 pub(crate) async fn update_for_path(
     instance_id: &str,
     project_path: &str,
@@ -689,8 +649,6 @@ pub(crate) async fn is_curseforge_file(
         .any(|row| row.relative_path == project_path))
 }
 
-/// Updates every CurseForge mod of the instance that has a newer file.
-/// Returns `old path -> new path`.
 pub(crate) async fn update_all(
     instance_id: &str,
     client: &CurseforgeClient,
@@ -703,7 +661,6 @@ pub(crate) async fn update_all(
     refresh_updates_for_target(instance_id, client, &target, true, state)
         .await?;
 
-    // Locked files are skipped, as they are for Modrinth updates
     let locked = list_content(
         instance_id,
         None,
@@ -776,8 +733,6 @@ fn spawn_background_refresh(instance: &Instance, state: &State) {
     });
 }
 
-/// Marks content items that came from CurseForge: project, version, owner,
-/// platform and update state. `files` and `items` are in the same order.
 pub(crate) async fn annotate_content_items(
     instance: &Instance,
     files: &[(String, ContentFile)],
@@ -812,7 +767,6 @@ pub(crate) async fn annotate_content_items(
         let now = chrono::Utc::now().timestamp();
 
         let mut stale = Vec::new();
-        let mut known = Vec::new();
         for mod_id in
             rows.values().map(|row| row.mod_id).collect::<HashSet<_>>()
         {
@@ -827,14 +781,9 @@ pub(crate) async fn annotate_content_items(
             if needs_check(check, force, now) {
                 stale.push(mod_id as u64);
             } else if let Some(latest) = check.and_then(|c| c.latest_file_id) {
-                known.push((mod_id, latest));
+                latest_by_mod.insert(mod_id, latest);
             }
         }
-        latest_by_mod.extend(known);
-
-        // Never wait for the network while a list is built. A slow or missing
-        // connection must not hold up the content tab, so the lookup runs in
-        // the background and its answer shows up on the next list.
         if !stale.is_empty() {
             spawn_background_refresh(instance, state);
         }

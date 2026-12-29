@@ -26,8 +26,6 @@ if (existsSync(envFilePath)) {
 	}
 }
 
-// Vite writes every image it meets while loading modules, also the ones that
-// tree shaking later leaves unused. Keep only the media that the built code names.
 function dropUnusedMedia(): Plugin {
 	return {
 		name: 'drop-unused-media',

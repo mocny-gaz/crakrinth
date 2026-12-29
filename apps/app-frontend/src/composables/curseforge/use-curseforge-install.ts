@@ -34,9 +34,7 @@ type InstallTarget = Pick<CurseforgeProject, 'mod_id' | 'title'>
 
 export interface CurseforgeInstallOptions {
 	fileId?: number | null
-	/** Replace the copy that is already installed instead of refusing */
 	replaceExisting?: boolean
-	/** Install a file even though it is not made for the instance */
 	allowIncompatible?: boolean
 }
 
@@ -44,7 +42,6 @@ export function useCurseforgeInstall() {
 	const { addNotification } = injectNotificationManager()
 	const { formatMessage } = useVIntl()
 
-	/** Installs the mod. Returns the report, or `null` after showing why it failed. */
 	async function installMod(
 		instanceId: string,
 		project: InstallTarget,

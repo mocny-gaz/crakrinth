@@ -273,7 +273,6 @@ const contentQuery = useQuery(
 )
 const loading = ref(contentQuery.data.value === undefined)
 const projects = ref<ContentItem[]>([])
-// With more than one source in the list every row says where it is from
 const showSourceBadges = computed(() => projects.value.some(isCurseforgeItem))
 
 const installingBuffer = ref<ContentItem[]>([])
@@ -1045,7 +1044,6 @@ async function handleUpdate(id: string) {
 	if (!item || item.locked || !canUpdateProject(item) || !item.project?.id || !item.version?.id)
 		return
 
-	// The changelog picker reads Modrinth versions. A CurseForge mod goes straight to its newest file.
 	if (isCurseforgeItem(item)) {
 		await updateProject(item)
 		return
@@ -1683,7 +1681,6 @@ provideContentManager({
 		owner: item.owner
 			? {
 					...item.owner,
-					// CurseForge authors have no page in this app
 					link: isCurseforgeItem(item) ? undefined : contentOwnerLink(item.owner),
 				}
 			: undefined,
@@ -1692,7 +1689,6 @@ provideContentManager({
 		locked: item.locked,
 		installing: item.installing,
 		hideDelete: !canDeleteContent(item),
-		// CurseForge files are switched from the files list of the mod's page
 		hideSwitchVersion:
 			!canChangeContentVersion(item) ||
 			!item.project?.id ||

@@ -8,9 +8,7 @@ use crate::State;
 use crate::api::worlds::WorldDetails;
 use crate::state::extra_settings;
 
-/// The Discord application that shows up as "Playing Crakrinth"
 const DISCORD_APP_ID: &str = "1577681438252212395";
-/// How often the presence is compared with what the game is doing
 const PRESENCE_POLL: Duration = Duration::from_secs(15);
 const MAX_LINE_LENGTH: usize = 120;
 
@@ -24,7 +22,6 @@ static LAST_SERVER_JOIN: LazyLock<Mutex<Option<ServerJoin>>> =
     LazyLock::new(|| Mutex::new(None));
 static WAKE_PRESENCE: LazyLock<Notify> = LazyLock::new(Notify::new);
 
-/// Remembers the server the game is connecting to
 pub fn note_server_join(instance_id: &str, host: &str, port: u16) {
     if let Ok(mut last) = LAST_SERVER_JOIN.lock() {
         *last = Some(ServerJoin {
@@ -42,8 +39,6 @@ fn forget_server_join() {
     }
 }
 
-/// Makes the presence loop look again right away, for example after the
-/// friend maker setting changed.
 pub fn wake_presence_refresh() {
     WAKE_PRESENCE.notify_one();
 }
@@ -66,8 +61,6 @@ fn truncate(value: &str, max: usize) -> String {
     cut
 }
 
-/// Addresses that mean nothing to anyone else, so showing them only noises
-/// up the profile.
 fn is_private_host(host: &str) -> bool {
     let host = host.trim().trim_end_matches('.').to_ascii_lowercase();
     if host == "localhost" || host.ends_with(".local") || host.is_empty() {
@@ -82,7 +75,6 @@ fn is_private_host(host: &str) -> bool {
     }
 }
 
-/// The two lines Discord shows: what is played, and where.
 pub(crate) fn presence_lines(
     instance_name: &str,
     target: Option<&PresenceTarget>,
@@ -109,8 +101,6 @@ pub(crate) fn presence_lines(
     (details, state)
 }
 
-/// What the running instance is doing: an open world wins, because a world
-/// that is open means no server is. Otherwise the last server joined.
 async fn detect_target(instance_id: &str) -> Option<PresenceTarget> {
     if let Ok(worlds) =
         crate::api::worlds::get_instance_worlds(instance_id).await
@@ -121,7 +111,6 @@ async fn detect_target(instance_id: &str) -> Option<PresenceTarget> {
             )
         })
     {
-        // Whatever server was joined before is over once a world is open
         forget_server_join();
         return Some(PresenceTarget::Singleplayer(world.name));
     }
@@ -135,8 +124,6 @@ async fn detect_target(instance_id: &str) -> Option<PresenceTarget> {
         })
 }
 
-/// Keeps the Discord status in step with the game: in the world or on the
-/// server, when the friend maker setting is on.
 pub fn spawn_presence_loop() {
     tokio::spawn(async move {
         let mut shown: Option<(String, String)> = None;
@@ -195,7 +182,6 @@ async fn presence_tick(
             }
         }
         None => {
-            // Back to the plain "Playing" line, once
             if shown.take().is_some() {
                 state.discord_rpc.set_activity(&details, true).await?;
             }
@@ -265,8 +251,6 @@ impl DiscordGuard {
             .await
     }
 
-    /// Sets a two line activity: `details` on top and `state_line` below it.
-    /// Does nothing while discord is disabled.
     pub async fn set_detailed_activity(
         &self,
         details: &str,

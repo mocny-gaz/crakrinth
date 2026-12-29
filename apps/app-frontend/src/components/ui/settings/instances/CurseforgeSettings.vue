@@ -96,7 +96,6 @@ async function applyKey(value: string | null, successMessage: string) {
 	try {
 		const next = await curseforge_set_api_key(value)
 		queryClient.setQueryData(['curseforge', 'key-status'], next)
-		// Results and categories depend on the key
 		await queryClient.invalidateQueries({ queryKey: ['curseforge', 'categories'] })
 		queryClient.removeQueries({ queryKey: ['curseforge', 'search'] })
 		key.value = ''

@@ -1,11 +1,4 @@
-//! Temporary network log for testing, off unless CRAKRINTH_NET_LOG is set.
-//! It writes one JSON line per request to `network.jsonl` in the launcher
-//! logs folder. It keeps the host, the path with ids and names masked, the
-//! names of query keys (never their values), status, sizes, time and
-//! retries. It never keeps headers, bodies, tokens, user names or file paths.
-//! Remove this file, its `mod` line and the calls to `net_log::` when the
-//! testing is done.
-
+// temporary for testing remove this file and its calls when done
 use serde_json::json;
 use std::fs::OpenOptions;
 use std::io::Write;
@@ -121,7 +114,6 @@ fn mask_segment(
     segment.to_string()
 }
 
-/// Returns the host, the masked path and the names of the query keys.
 pub fn mask_url(raw: &str) -> Option<(String, String, Vec<String>)> {
     let url = url::Url::parse(raw).ok()?;
     if !matches!(url.scheme(), "http" | "https") {
@@ -162,8 +154,6 @@ struct Inner {
     content_encoding: Option<String>,
 }
 
-/// One request attempt. It writes its line when it is dropped, so every exit
-/// of the fetch loop is recorded, including the retries.
 pub struct Tracked(Option<Inner>);
 
 pub fn start(method: &str, url: &str, attempt: u32) -> Tracked {
@@ -254,8 +244,6 @@ impl Drop for Tracked {
     }
 }
 
-/// One cache lookup: how many keys were asked for, how many had to go to the
-/// network and how many were served expired.
 pub fn cache(
     kind: &str,
     requested: usize,
@@ -275,7 +263,6 @@ pub fn cache(
     }
 }
 
-/// A file that another launcher already had, so nothing was downloaded.
 pub fn reused(url: &str, bytes: u64) {
     if !enabled() {
         return;
@@ -291,7 +278,6 @@ pub fn reused(url: &str, bytes: u64) {
     }));
 }
 
-/// A request made by the web view itself, such as an image.
 pub fn webview(url: &str, initiator: &str, wire: u64, decoded: u64, ms: u64) {
     if !enabled() {
         return;

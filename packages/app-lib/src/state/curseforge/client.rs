@@ -1,12 +1,10 @@
-//! A small client for the CurseForge Core API (v1).
-//!
-//! Every request carries the API key in the `x-api-key` header. Failures are
-//! turned into messages a person can act on: a rejected key, a missing mod, a
-//! rate limit, an outage.
-
 use super::mapping::*;
 use super::types::*;
-use crate::util::fetch::{INSECURE_REQWEST_CLIENT, REQWEST_CLIENT};
+use crate::util::fetch::{
+    self, FetchSemaphore, INSECURE_REQWEST_CLIENT, REQWEST_CLIENT,
+};
+use bytes::Bytes;
+use reqwest::redirect::Policy;
 use reqwest::{Method, StatusCode};
 use serde::de::DeserializeOwned;
 use std::sync::LazyLock;
@@ -15,13 +13,27 @@ use tokio::sync::Semaphore;
 
 pub const DEFAULT_API_URL: &str = "https://api.curseforge.com";
 
-/// CurseForge allows 10,000 results per query: `index + pageSize <= 10000`.
 const MAX_RESULT_WINDOW: u32 = 10_000;
 const MAX_PAGE_SIZE: u32 = 50;
 const ATTEMPTS: usize = 3;
 
 static REQUEST_PERMITS: LazyLock<Semaphore> =
     LazyLock::new(|| Semaphore::new(6));
+
+static DOWNLOAD_CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
+    fetch::reqwest_client_builder()
+        .redirect(Policy::custom(|attempt| {
+            if attempt.previous().len() < 10
+                && is_trusted_download_url(attempt.url().as_str())
+            {
+                attempt.follow()
+            } else {
+                attempt.stop()
+            }
+        }))
+        .build()
+        .expect("client configuration should be valid")
+});
 
 pub struct CurseforgeClient {
     base_url: String,
@@ -39,7 +51,6 @@ impl CurseforgeClient {
     }
 
     pub fn with_base_url(base_url: String, api_key: String) -> Self {
-        // Plain HTTP is only ever used by tests that talk to a local server.
         let http = if base_url.starts_with("https://") {
             REQWEST_CLIENT.clone()
         } else {
@@ -50,6 +61,38 @@ impl CurseforgeClient {
             api_key,
             http,
         }
+    }
+
+    pub async fn download(
+        &self,
+        url: &str,
+        sha1: Option<&str>,
+        semaphore: &FetchSemaphore,
+        pool: &sqlx::SqlitePool,
+    ) -> crate::Result<Bytes> {
+        fetch::fetch_advanced_with_client(
+            Method::GET,
+            url,
+            sha1,
+            None,
+            Some(("x-api-key", &self.api_key)),
+            None,
+            None,
+            None,
+            semaphore,
+            pool,
+            &DOWNLOAD_CLIENT,
+        )
+        .await
+        .map_err(|error| match error.raw.as_ref() {
+            crate::ErrorKind::FetchError(cause) => match cause.status() {
+                Some(
+                    status @ (StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN),
+                ) => status_error(status),
+                _ => error,
+            },
+            _ => error,
+        })
     }
 
     async fn send<T: DeserializeOwned>(
@@ -78,21 +121,17 @@ impl CurseforgeClient {
 
             let response = match request.send().await {
                 Ok(response) => response,
-                Err(error) => {
-                    if !last_attempt
-                        && (error.is_timeout() || error.is_connect())
-                    {
-                        tokio::time::sleep(backoff(attempt)).await;
-                        continue;
-                    }
-                    if error.is_timeout() || error.is_connect() {
+                Err(error) if error.is_timeout() || error.is_connect() => {
+                    if last_attempt {
                         return Err(input_error(
                             "Could not reach CurseForge. Check your \
                              connection and try again.",
                         ));
                     }
-                    return Err(error.into());
+                    tokio::time::sleep(backoff(attempt)).await;
+                    continue;
                 }
+                Err(error) => return Err(error.into()),
             };
 
             let status = response.status();
@@ -142,7 +181,6 @@ impl CurseforgeClient {
         params: &SearchParams,
     ) -> crate::Result<SearchOut> {
         let page_size = params.page_size.clamp(1, MAX_PAGE_SIZE);
-        // Past the 10,000 result window CurseForge answers with an error
         if params.index.saturating_add(page_size) > MAX_RESULT_WINDOW {
             return Ok(SearchOut {
                 hits: Vec::new(),
@@ -186,9 +224,6 @@ impl CurseforgeClient {
                 with_loader.push(("modLoaderType", loader_id.clone()));
                 match self.get("/v1/mods/search", &with_loader).await {
                     Ok(response) => response,
-                    // CurseForge only accepts a loader together with a game
-                    // version. Without one it may answer 400, so the loader
-                    // is applied to the returned page instead.
                     Err(error) if is_bad_request(&error) => {
                         loader_filtered_locally = true;
                         self.get("/v1/mods/search", &query).await?
@@ -367,7 +402,6 @@ mod tests {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;
 
-    /// Serves canned responses and records every request head.
     struct MockServer {
         url: String,
         requests: Arc<tokio::sync::Mutex<Vec<String>>>,
@@ -447,6 +481,36 @@ mod tests {
         ],
         "pagination": {"index": 0, "pageSize": 20, "resultCount": 2, "totalCount": 345}
     }"#;
+
+    #[tokio::test]
+    async fn download_sends_key_and_explains_a_refusal() {
+        let server = serve(|_, number| {
+            (if number == 0 { 200 } else { 403 }, "PK".to_string())
+        })
+        .await;
+        let client = CurseforgeClient::with_base_url(
+            server.url.clone(),
+            "secret-key".into(),
+        );
+        let url = format!("{}/files/1/2/a.jar", server.url);
+        let pool = sqlx::SqlitePool::connect(":memory:").await.unwrap();
+        let semaphore = FetchSemaphore(Semaphore::new(1));
+
+        let bytes = client.download(&url, None, &semaphore, &pool).await;
+        assert_eq!(&bytes.unwrap()[..], b"PK");
+        let error = client
+            .download(&url, None, &semaphore, &pool)
+            .await
+            .unwrap_err();
+        assert!(error.to_string().contains("rejected the API key"));
+
+        let requests = server.requests.lock().await;
+        assert!(requests.iter().all(|request| {
+            request
+                .to_ascii_lowercase()
+                .contains("x-api-key: secret-key")
+        }));
+    }
 
     #[tokio::test]
     async fn search_sends_key_and_expected_query() {

@@ -1,13 +1,3 @@
-# Windows and Linux release of the fork. Push a tag like crak-v0.17.10 to build and publish it.
-# One-time setup:
-#   1. pnpm --filter=@modrinth/app exec tauri signer generate -w crak.key
-#   2. Repo secret TAURI_PRIVATE_KEY = contents of crak.key, TAURI_KEY_PASSWORD = its password
-#   3. Repo variable UPDATER_PUBKEY = contents of crak.key.pub
-#   4. Optional: repo secret CURSEFORGE_API_KEY, a key from console.curseforge.com. It is
-#      compiled into the app, so everyone who downloads it can read it. Leave it out and
-#      each user adds their own key in Settings > CurseForge.
-# Windows gets a setup exe. Linux gets an AppImage, a deb and an rpm. Only the Windows setup
-# and the AppImage update themselves; a deb or rpm is updated by installing the new package.
 name: Release
 on:
   push:
@@ -65,7 +55,6 @@ jobs:
           corepack enable
           pnpm install
 
-      # Tauri 2 has no "updater" bundle. The update files come from createUpdaterArtifacts.
       - name: Build
         shell: bash
         run: pnpm --filter=@modrinth/app run tauri build --config tauri-release.conf.json --bundles nsis
@@ -94,7 +83,6 @@ jobs:
           if-no-files-found: error
 
   linux:
-    # An older Ubuntu, so the AppImage also runs on older distributions
     runs-on: ubuntu-22.04
     env:
       VITE_STRIPE_PUBLISHABLE_KEY: pk_live_51JbFxJJygY5LJFfKLVVldb10HlLt24p421OWRsTOWc5sXYFOnFUXWieSc6HD3PHo25ktx8db1WcHr36XGFvZFVUz00V9ixrCs5

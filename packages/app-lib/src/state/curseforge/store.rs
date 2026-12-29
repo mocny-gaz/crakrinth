@@ -1,7 +1,3 @@
-//! Storage for CurseForge identities of installed files, cached update checks
-//! and the API key. These queries are runtime queries on purpose, so they do
-//! not need regenerated offline query data.
-
 use sqlx::{QueryBuilder, Sqlite, SqlitePool};
 use std::collections::HashMap;
 
@@ -106,7 +102,6 @@ pub async fn get_installed_by_sha1(
     Ok(found)
 }
 
-/// Files of an instance that came from CurseForge, with their current paths.
 pub async fn get_instance_installed(
     pool: &SqlitePool,
     instance_id: &str,
@@ -185,7 +180,6 @@ mod tests {
             .filename(dir.path().join("app.db"))
             .create_if_missing(true);
         let pool = SqlitePoolOptions::new()
-            // One connection, so the foreign key pragma below applies to it
             .max_connections(1)
             .connect_with(options)
             .await
@@ -216,7 +210,6 @@ mod tests {
         let (pool, _dir) = test_pool().await;
         upsert_installed(&pool, &row("aa", 1, 10)).await.unwrap();
         upsert_installed(&pool, &row("bb", 2, 20)).await.unwrap();
-        // Same file again with new metadata replaces the row
         let mut changed = row("aa", 1, 11);
         changed.name = "Renamed".into();
         upsert_installed(&pool, &changed).await.unwrap();
@@ -269,7 +262,6 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(check.latest_file_id, None);
-        // Different loader is a different row
         assert!(
             get_update_check(&pool, 1, "1.20.1", "forge", "release")
                 .await
@@ -281,7 +273,6 @@ mod tests {
     #[tokio::test]
     async fn instance_join_only_returns_present_files() {
         let (pool, _dir) = test_pool().await;
-        // The join reads instance_files, so only the columns it needs are set
         sqlx::query("PRAGMA foreign_keys = OFF")
             .execute(&pool)
             .await

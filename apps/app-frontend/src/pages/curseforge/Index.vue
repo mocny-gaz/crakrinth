@@ -285,7 +285,7 @@ async function installFile(file: CurseforgeFile) {
 		})
 		return
 	}
-	installingFiles.value = new Set([...installingFiles.value, file.file_id])
+	installingFiles.value.add(file.file_id)
 	try {
 		const report = await installMod(instance.value.id, current, {
 			fileId: file.file_id,
@@ -294,9 +294,7 @@ async function installFile(file: CurseforgeFile) {
 		})
 		if (report) await refreshInstalled()
 	} finally {
-		const rest = new Set(installingFiles.value)
-		rest.delete(file.file_id)
-		installingFiles.value = rest
+		installingFiles.value.delete(file.file_id)
 	}
 }
 

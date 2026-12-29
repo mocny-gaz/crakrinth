@@ -73,15 +73,11 @@ use crate::{
 
 use super::data::Credentials;
 
-mod assets {
-    mod default {
-        mod default_skins;
-        pub use default_skins::DEFAULT_SKINS;
-    }
-    pub use default::DEFAULT_SKINS;
-}
-
 mod png_util;
+mod sources;
+
+const FALLBACK_TEXTURE_KEY: &str =
+    "31f477eb1a7beee631c2ca64d06f8f68fa93a3386d04452ab27f43acdf1b60cb";
 
 const SKIN_CHANGE_DEBOUNCE: Duration = Duration::from_secs(10);
 
@@ -333,15 +329,14 @@ pub async fn get_available_skins() -> crate::Result<Vec<Skin>> {
         .as_ref()
         .and_then(PendingEffectiveSkinChange::skin);
 
-    let fallback_default_skin = get_fallback_default_skin()?;
     let current_skin_texture_key = pending_skin.as_ref().map_or_else(
         || {
             if pending_unequip {
-                Arc::clone(&fallback_default_skin.texture_key)
+                Arc::from(FALLBACK_TEXTURE_KEY)
             } else if let Some(current_skin) = current_skin {
                 current_skin.texture_key()
             } else {
-                Arc::clone(&fallback_default_skin.texture_key)
+                Arc::from(FALLBACK_TEXTURE_KEY)
             }
         },
         |skin| skin.texture_key.clone(),
@@ -349,11 +344,11 @@ pub async fn get_available_skins() -> crate::Result<Vec<Skin>> {
     let current_skin_variant = pending_skin.as_ref().map_or_else(
         || {
             if pending_unequip {
-                fallback_default_skin.variant
+                MinecraftSkinVariant::Classic
             } else if let Some(current_skin) = current_skin {
                 current_skin.variant
             } else {
-                fallback_default_skin.variant
+                MinecraftSkinVariant::Classic
             }
         },
         |skin| skin.variant,
@@ -371,15 +366,12 @@ pub async fn get_available_skins() -> crate::Result<Vec<Skin>> {
     let mut found_equipped_skin = false;
     let mut available_skins = Vec::new();
     let mut custom_skins = Vec::new();
-    let mut saved_default_skins = Vec::new();
 
     for mut custom_skin in CustomMinecraftSkin::get_all(profile_id, &state.pool)
         .await?
         .collect::<Vec<_>>()
         .await
     {
-        let is_saved_default_skin =
-            is_bundled_skin(&custom_skin.texture_key, custom_skin.variant);
         let current_skin_sync =
             if pending_skin.is_some() || current_skin.is_none() {
                 SavedSkinSync {
@@ -401,32 +393,21 @@ pub async fn get_available_skins() -> crate::Result<Vec<Skin>> {
         let synced_texture_blob = if current_skin_sync.settings_changed {
             let texture_blob = custom_skin.texture_blob(&state.pool).await?;
 
-            if is_saved_default_skin && custom_skin.cape_id.is_none() {
-                custom_skin.remove(profile_id, &state.pool).await?;
-            } else {
-                CustomMinecraftSkin::add(
-                    profile_id,
-                    &custom_skin.texture_key,
-                    &texture_blob,
-                    custom_skin.variant,
-                    custom_skin.cape_id,
-                    CustomMinecraftSkinInsertPosition::Bottom,
-                    &state.pool,
-                )
-                .await?;
-            }
+            CustomMinecraftSkin::add(
+                profile_id,
+                &custom_skin.texture_key,
+                &texture_blob,
+                custom_skin.variant,
+                custom_skin.cape_id,
+                CustomMinecraftSkinInsertPosition::Bottom,
+                &state.pool,
+            )
+            .await?;
 
             Some(texture_blob)
         } else {
             None
         };
-
-        if is_saved_default_skin {
-            if custom_skin.cape_id.is_some() {
-                saved_default_skins.push(custom_skin);
-            }
-            continue;
-        }
 
         let is_equipped =
             !found_equipped_skin && current_skin_sync.is_current_skin;
@@ -458,33 +439,20 @@ pub async fn get_available_skins() -> crate::Result<Vec<Skin>> {
 
     available_skins.extend(custom_skins);
 
-    for default_skin in assets::DEFAULT_SKINS.iter() {
+    for provided_skin in sources::provided_skins().await {
         let is_equipped = !found_equipped_skin
-            && default_skin.texture_key == current_skin_texture_key
-            && default_skin.variant == current_skin_variant;
-        let saved_cape_id = saved_default_skins
-            .iter()
-            .find(|skin| {
-                skin.texture_key.as_str() == default_skin.texture_key.as_ref()
-                    && skin.variant == default_skin.variant
-            })
-            .and_then(|skin| skin.cape_id);
-
+            && provided_skin.texture_key == current_skin_texture_key
+            && provided_skin.variant == current_skin_variant;
         found_equipped_skin |= is_equipped;
 
         available_skins.push(Skin {
-            texture_key: Arc::clone(&default_skin.texture_key),
-            name: default_skin.name.as_ref().cloned(),
-            section: default_skin.section.as_ref().cloned(),
-            variant: default_skin.variant,
             cape_id: if is_equipped {
                 current_cape_id
             } else {
-                saved_cape_id
+                provided_skin.cape_id
             },
-            texture: Arc::clone(&default_skin.texture),
-            source: SkinSource::Default,
             is_equipped,
+            ..provided_skin
         });
     }
 
@@ -608,7 +576,6 @@ async fn add_and_equip_custom_skin_now(
 
     let equipped_skin = profile.current_skin()?;
     let equipped_skin_texture_key = equipped_skin.texture_key();
-    let equipped_skin_variant = equipped_skin.variant;
     let insert_position = if local_texture_key
         != equipped_skin_texture_key.as_ref()
     {
@@ -625,29 +592,16 @@ async fn add_and_equip_custom_skin_now(
         CustomMinecraftSkinInsertPosition::Top
     };
 
-    let persistence_result = if cape_id.is_none()
-        && is_bundled_skin(&equipped_skin_texture_key, equipped_skin_variant)
-    {
-        CustomMinecraftSkin {
-            texture_key: equipped_skin_texture_key.to_string(),
-            variant: equipped_skin_variant,
-            cape_id: None,
-            display_order: 0,
-        }
-        .remove(profile.id, &state.pool)
-        .await
-    } else {
-        CustomMinecraftSkin::add(
-            profile.id,
-            &equipped_skin_texture_key,
-            &texture_blob,
-            variant,
-            cape_id,
-            insert_position,
-            &state.pool,
-        )
-        .await
-    };
+    let persistence_result = CustomMinecraftSkin::add(
+        profile.id,
+        &equipped_skin_texture_key,
+        &texture_blob,
+        variant,
+        cape_id,
+        insert_position,
+        &state.pool,
+    )
+    .await;
 
     if let Err(error) = persistence_result {
         refresh_profile_cache(selected_credentials).await;
@@ -779,19 +733,7 @@ async fn persist_equipped_skin(
         CustomMinecraftSkinInsertPosition::Bottom
     };
 
-    if skin.cape_id.is_none()
-        && is_bundled_skin(&equipped_skin_texture_key, equipped_skin_variant)
-    {
-        CustomMinecraftSkin {
-            texture_key: equipped_skin_texture_key.to_string(),
-            variant: equipped_skin_variant,
-            cape_id: None,
-            display_order: 0,
-        }
-        .remove(profile.id, &state.pool)
-        .await?;
-    } else if texture_key_changed || !matches!(&skin.source, SkinSource::Custom)
-    {
+    if texture_key_changed || !matches!(&skin.source, SkinSource::Custom) {
         CustomMinecraftSkin::add(
             profile.id,
             &equipped_skin_texture_key,
@@ -913,27 +855,16 @@ pub async fn save_custom_skin(
         CustomMinecraftSkinInsertPosition::Bottom
     };
 
-    if cape_id.is_none() && is_bundled_skin(&texture_key, variant) {
-        CustomMinecraftSkin {
-            texture_key: texture_key.to_string(),
-            variant,
-            cape_id: None,
-            display_order: 0,
-        }
-        .remove(selected_credentials.offline_profile.id, &state.pool)
-        .await?;
-    } else {
-        CustomMinecraftSkin::add(
-            selected_credentials.offline_profile.id,
-            &texture_key,
-            &texture_blob,
-            variant,
-            cape_id,
-            insert_position,
-            &state.pool,
-        )
-        .await?;
-    }
+    CustomMinecraftSkin::add(
+        selected_credentials.offline_profile.id,
+        &texture_key,
+        &texture_blob,
+        variant,
+        cape_id,
+        insert_position,
+        &state.pool,
+    )
+    .await?;
 
     if replace_texture && old_texture_key != texture_key {
         CustomMinecraftSkin {
@@ -1262,10 +1193,6 @@ async fn preserve_current_profile_skin(
     let current_skin_texture_key = current_skin.texture_key();
     let current_cape_id = profile.current_cape().map(|cape| cape.id);
 
-    if is_bundled_skin_texture(&current_skin_texture_key) {
-        return Ok(());
-    }
-
     if let Some(saved_skin) = CustomMinecraftSkin::get_by_texture(
         profile.id,
         &current_skin_texture_key,
@@ -1318,38 +1245,6 @@ async fn preserve_current_profile_skin(
 
 async fn refresh_profile_cache(selected_credentials: &Credentials) {
     let _ = selected_credentials.refresh_online_profile().await;
-}
-
-fn is_bundled_skin_texture(texture_key: &str) -> bool {
-    assets::DEFAULT_SKINS
-        .iter()
-        .any(|default_skin| default_skin.texture_key.as_ref() == texture_key)
-}
-
-fn is_bundled_skin(texture_key: &str, variant: MinecraftSkinVariant) -> bool {
-    assets::DEFAULT_SKINS.iter().any(|default_skin| {
-        default_skin.texture_key.as_ref() == texture_key
-            && default_skin.variant == variant
-    })
-}
-
-fn get_fallback_default_skin() -> crate::Result<&'static Skin> {
-    assets::DEFAULT_SKINS
-        .iter()
-        .find(|skin| {
-            skin.name.as_deref() == Some("Steve")
-                && skin.variant == MinecraftSkinVariant::Classic
-        })
-        .or_else(|| {
-            assets::DEFAULT_SKINS
-                .iter()
-                .find(|skin| skin.name.as_deref() == Some("Steve"))
-        })
-        .or_else(|| assets::DEFAULT_SKINS.first())
-        .ok_or_else(|| {
-            ErrorKind::OtherError("No bundled default skins found".into())
-                .as_error()
-        })
 }
 
 fn local_skin_texture_key(texture_blob: &[u8]) -> Arc<str> {

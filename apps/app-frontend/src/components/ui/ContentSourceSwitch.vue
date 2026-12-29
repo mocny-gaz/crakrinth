@@ -5,11 +5,8 @@ import type { ContentPlatform } from '@/helpers/curseforge'
 
 const props = defineProps<{
 	modelValue: ContentPlatform
-	/** Set when CurseForge is selected but no API key is available */
 	needsKey?: boolean
-	/** Explains a limit of the current source, shown under the switch */
 	notice?: string | null
-	/** A problem with the current source. Comes with a link to its settings. */
 	error?: string | null
 }>()
 

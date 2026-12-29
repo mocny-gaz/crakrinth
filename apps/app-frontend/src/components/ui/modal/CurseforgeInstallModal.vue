@@ -129,7 +129,6 @@ async function show(
 				}
 			}),
 		)
-		// A newer request may have replaced this one while the instances loaded
 		if (project.value === target) {
 			instances.value = picked
 		}
@@ -145,9 +144,7 @@ async function install(instance: PickerInstance) {
 	try {
 		const report = await installMod(instance.id, target, {
 			fileId: fileId.value,
-			// Picking a file for an instance that has the mod swaps the file
 			replaceExisting: instance.installed,
-			// The user chose this exact file, which may be for another version
 			allowIncompatible: fileId.value !== null,
 		})
 		if (report) {

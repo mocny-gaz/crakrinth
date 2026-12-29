@@ -9,7 +9,6 @@ import type { FeatureFlag } from '@/store/theme.ts'
 const themeStore = useTheming()
 const { formatMessage } = useVIntl()
 
-// On unless the user turned it off
 const friendMaker = ref(true)
 get_discord_friend_maker()
 	.then((enabled) => {

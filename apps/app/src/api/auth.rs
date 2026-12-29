@@ -39,6 +39,7 @@ pub async fn login<R: Runtime>(
         window.close()?;
     }
 
+    // same browser args as the main window or webview2 refuses the second window
     let sign_in_window = tauri::WebviewWindowBuilder::new(
         &app,
         "signin",
@@ -55,8 +56,6 @@ pub async fn login<R: Runtime>(
     .always_on_top(true)
     .center();
 
-    // Windows that share one WebView2 profile must use the same browser
-    // arguments, so the sign in window takes them from the main window.
     let browser_args = app
         .config()
         .app

@@ -1,20 +1,12 @@
-//! Sharing the app settings through a file.
-//!
-//! The file is meant to be handed to other people, so it only holds
-//! preferences. Accounts, tokens, the CurseForge key, folders, environment
-//! variables and launch hooks are never written. Everything read back from a
-//! file is checked, because a file from somebody else is not trusted.
-
 use crate::state::settings::{
     DefaultPage, FeatureFlag, Settings, Theme, WindowSize,
 };
-use serde::de::DeserializeOwned;
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
+use serde_with::{DefaultOnError, serde_as, skip_serializing_none};
 use std::collections::HashMap;
 
 pub const FORMAT: &str = "crakrinth-settings";
 pub const FORMAT_VERSION: u32 = 1;
-/// A settings file is a few kilobytes. Anything bigger is not one.
 pub const MAX_FILE_BYTES: u64 = 256 * 1024;
 
 const MAX_LAUNCH_ARGS: usize = 64;
@@ -22,8 +14,6 @@ const MAX_LAUNCH_ARG_LENGTH: usize = 512;
 const MIN_MEMORY_MB: u32 = 512;
 const MAX_MEMORY_FALLBACK_MB: u32 = 65_536;
 
-/// Launch arguments that load code from a file. A shared file must not be
-/// able to start somebody's game with an agent attached.
 const BLOCKED_ARG_PREFIXES: &[&str] = &[
     "-javaagent",
     "-agentlib",
@@ -53,150 +43,82 @@ impl Group {
     ];
 }
 
-/// A bad value must cost that value, not the whole file.
-fn lenient<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
-where
-    D: Deserializer<'de>,
-    T: DeserializeOwned,
-{
-    let value = serde_json::Value::deserialize(deserializer)?;
-    Ok(serde_json::from_value(value).ok())
-}
-
+#[serde_as]
+#[skip_serializing_none]
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Appearance {
-    #[serde(
-        deserialize_with = "lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde_as(deserialize_as = "DefaultOnError")]
     pub theme: Option<Theme>,
-    #[serde(
-        deserialize_with = "lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde_as(deserialize_as = "DefaultOnError")]
     pub locale: Option<String>,
-    #[serde(
-        deserialize_with = "lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde_as(deserialize_as = "DefaultOnError")]
     pub hide_nametag_skins_page: Option<bool>,
-    /// Kept by the frontend
-    #[serde(
-        deserialize_with = "lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde_as(deserialize_as = "DefaultOnError")]
     pub accent_color: Option<String>,
 }
 
+#[serde_as]
+#[skip_serializing_none]
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Behavior {
-    #[serde(
-        deserialize_with = "lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde_as(deserialize_as = "DefaultOnError")]
     pub default_page: Option<DefaultPage>,
-    #[serde(
-        deserialize_with = "lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde_as(deserialize_as = "DefaultOnError")]
     pub collapsed_navigation: Option<bool>,
-    #[serde(
-        deserialize_with = "lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde_as(deserialize_as = "DefaultOnError")]
     pub toggle_sidebar: Option<bool>,
-    #[serde(
-        deserialize_with = "lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde_as(deserialize_as = "DefaultOnError")]
     pub native_decorations: Option<bool>,
-    #[serde(
-        deserialize_with = "lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde_as(deserialize_as = "DefaultOnError")]
     pub advanced_rendering: Option<bool>,
-    #[serde(
-        deserialize_with = "lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde_as(deserialize_as = "DefaultOnError")]
     pub hide_on_process_start: Option<bool>,
-    #[serde(
-        deserialize_with = "lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde_as(deserialize_as = "DefaultOnError")]
     pub discord_rpc: Option<bool>,
-    #[serde(
-        deserialize_with = "lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde_as(deserialize_as = "DefaultOnError")]
     pub friend_maker: Option<bool>,
-    #[serde(
-        deserialize_with = "lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde_as(deserialize_as = "DefaultOnError")]
     pub auto_download_updates: Option<bool>,
 }
 
+#[serde_as]
+#[skip_serializing_none]
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Game {
-    #[serde(
-        deserialize_with = "lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde_as(deserialize_as = "DefaultOnError")]
     pub memory_max_mb: Option<u32>,
-    #[serde(
-        deserialize_with = "lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde_as(deserialize_as = "DefaultOnError")]
     pub extra_launch_args: Option<Vec<String>>,
-    #[serde(
-        deserialize_with = "lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde_as(deserialize_as = "DefaultOnError")]
     pub force_fullscreen: Option<bool>,
-    #[serde(
-        deserialize_with = "lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde_as(deserialize_as = "DefaultOnError")]
     pub game_resolution: Option<(u16, u16)>,
 }
 
+#[serde_as]
+#[skip_serializing_none]
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Performance {
-    #[serde(
-        deserialize_with = "lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde_as(deserialize_as = "DefaultOnError")]
     pub max_concurrent_downloads: Option<usize>,
-    #[serde(
-        deserialize_with = "lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde_as(deserialize_as = "DefaultOnError")]
     pub max_concurrent_writes: Option<usize>,
 }
 
+#[serde_as]
+#[skip_serializing_none]
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Features {
-    #[serde(
-        deserialize_with = "lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde_as(deserialize_as = "DefaultOnError")]
     pub feature_flags: Option<HashMap<String, bool>>,
-    #[serde(
-        deserialize_with = "lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde_as(deserialize_as = "DefaultOnError")]
     pub developer_mode: Option<bool>,
-    /// Kept by the frontend
-    #[serde(
-        deserialize_with = "lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde_as(deserialize_as = "DefaultOnError")]
     pub modrinth_account_enabled: Option<bool>,
 }
 
@@ -222,7 +144,6 @@ pub struct SharedFile {
     pub groups: Groups,
 }
 
-/// Settings the frontend keeps itself, passed through unchanged.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct UiSettings {
     #[serde(default)]
@@ -235,9 +156,7 @@ pub struct UiSettings {
 pub struct FilePreview {
     pub app_version: String,
     pub exported_at: String,
-    /// Groups that hold at least one setting
     pub groups: Vec<Group>,
-    /// Values that were left out or changed, with the reason
     pub notes: Vec<String>,
 }
 
@@ -277,7 +196,6 @@ fn system_memory_mb() -> Option<u32> {
         .filter(|mb| *mb > 0)
 }
 
-/// Feature flags that are warnings the user dismissed, not preferences
 fn is_shareable_flag(flag: FeatureFlag) -> bool {
     !matches!(flag, FeatureFlag::DismissedPhotosensitivityFilterWarning)
 }
@@ -292,7 +210,6 @@ fn flag_name(flag: FeatureFlag) -> Option<String> {
         .and_then(|value| value.as_str().map(str::to_string))
 }
 
-/// What is shared from the current settings.
 pub fn build(
     settings: &Settings,
     friend_maker: bool,
@@ -356,8 +273,6 @@ pub fn build(
     }
 }
 
-/// Reads a shared file. Values that cannot be used are removed and reported
-/// in the returned notes, and the rest is kept.
 pub fn parse(text: &str) -> crate::Result<(SharedFile, Vec<String>)> {
     let mut file: SharedFile = serde_json::from_str(
         text.trim_start_matches('\u{feff}'),
@@ -459,14 +374,10 @@ fn sanitize(groups: &mut Groups, notes: &mut Vec<String>) {
         }
     }
 
-    if let Some(flags) = groups.features.feature_flags.take() {
-        let known = flags
-            .into_iter()
-            .filter(|(name, _)| {
-                flag_from_name(name).is_some_and(is_shareable_flag)
-            })
-            .collect::<HashMap<_, _>>();
-        groups.features.feature_flags = Some(known);
+    if let Some(flags) = &mut groups.features.feature_flags {
+        flags.retain(|name, _| {
+            flag_from_name(name).is_some_and(is_shareable_flag)
+        });
     }
 }
 
@@ -478,10 +389,9 @@ fn group_has_values(groups: &Groups, group: Group) -> bool {
         Group::Performance => serde_json::to_value(&groups.performance),
         Group::Features => serde_json::to_value(&groups.features),
     };
-    value
-        .ok()
-        .and_then(|value| value.as_object().map(|object| !object.is_empty()))
-        .unwrap_or(false)
+    value.is_ok_and(|value| {
+        value.as_object().is_some_and(|object| !object.is_empty())
+    })
 }
 
 pub fn preview(file: &SharedFile, notes: Vec<String>) -> FilePreview {
@@ -496,15 +406,12 @@ pub fn preview(file: &SharedFile, notes: Vec<String>) -> FilePreview {
     }
 }
 
-/// What `apply` hands back to the caller for the parts it does not own.
 #[derive(Debug, Clone, Default)]
 pub struct AppliedExtras {
     pub friend_maker: Option<bool>,
     pub ui: UiSettings,
 }
 
-/// Copies the chosen groups of `file` onto `settings`. Anything the file
-/// does not hold stays as it is.
 pub fn apply(
     settings: &mut Settings,
     file: &SharedFile,
@@ -809,7 +716,6 @@ mod tests {
             apply(&mut target, &file, &[Group::Appearance, Group::Game]);
         assert_eq!(target.theme.as_str(), "light");
         assert_eq!(target.memory.maximum, 8192);
-        // Not chosen, so untouched
         assert_eq!(target.max_concurrent_downloads, 10);
         assert!(extras.friend_maker.is_none());
 

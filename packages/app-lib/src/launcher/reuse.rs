@@ -1,10 +1,4 @@
-//! Minecraft files that another launcher on this computer already has.
-//!
-//! Assets and libraries are named by their content or by a maven path, so the
-//! same file sits at the same place in Modrinth App, Prism and the official
-//! launcher. Reading it from there costs no download. The hash from the
-//! manifest is checked on every file, so a changed or broken file is ignored.
-
+// reads other launchers folders and never writes to them
 use crate::util::fetch::sha1_async;
 use bytes::Bytes;
 use std::path::{Path, PathBuf};
@@ -43,7 +37,6 @@ fn safe_relative(path: &str) -> bool {
         })
 }
 
-/// Where a download would sit under another launcher's folder.
 fn relative_path(url: &str) -> Option<String> {
     let url = url::Url::parse(url).ok()?;
     let path = url.path().trim_start_matches('/');
@@ -66,21 +59,63 @@ async fn find_in(roots: &[PathBuf], url: &str, sha1: &str) -> Option<Bytes> {
     let relative = relative_path(url)?;
     for root in roots {
         let path: PathBuf = Path::new(root).join(&relative);
-        let Ok(data) = tokio::fs::read(&path).await else {
-            continue;
-        };
-        let data = Bytes::from(data);
-        if let Ok(hash) = sha1_async(data.clone()).await
-            && hash.eq_ignore_ascii_case(sha1)
-        {
+        if let Some(data) = read_matching(&path, sha1).await {
             return Some(data);
         }
     }
     None
 }
 
-/// The file from another launcher, when one has it and its hash matches.
-pub async fn find(url: &str, sha1: &str) -> Option<Bytes> {
+async fn read_matching(path: &Path, sha1: &str) -> Option<Bytes> {
+    let data = Bytes::from(tokio::fs::read(path).await.ok()?);
+    let hash = sha1_async(data.clone()).await.ok()?;
+    hash.eq_ignore_ascii_case(sha1).then_some(data)
+}
+
+// client jars sit under a version folder whose name the url does not tell
+async fn find_client_in(
+    roots: &[PathBuf],
+    sha1: &str,
+    size: u64,
+) -> Option<Bytes> {
+    for root in roots {
+        for (folder, prefix, suffix) in [
+            ("versions", "", ".jar"),
+            (
+                "libraries/com/mojang/minecraft",
+                "minecraft-",
+                "-client.jar",
+            ),
+        ] {
+            let Ok(mut versions) = tokio::fs::read_dir(root.join(folder)).await
+            else {
+                continue;
+            };
+            while let Ok(Some(version)) = versions.next_entry().await {
+                let name = version.file_name();
+                let jar = version.path().join(format!(
+                    "{prefix}{}{suffix}",
+                    name.to_string_lossy()
+                ));
+                if tokio::fs::metadata(&jar)
+                    .await
+                    .is_ok_and(|meta| meta.len() == size)
+                    && let Some(data) = read_matching(&jar, sha1).await
+                {
+                    return Some(data);
+                }
+            }
+        }
+    }
+    None
+}
+
+pub async fn find(url: &str, sha1: &str, size: Option<u64>) -> Option<Bytes> {
+    if url.ends_with("/client.jar")
+        && let Some(size) = size
+    {
+        return find_client_in(roots(), sha1, size).await;
+    }
     find_in(roots(), url, sha1).await
 }
 
@@ -112,6 +147,21 @@ mod tests {
         );
         assert_eq!(relative_path("https://example.com/a/b/../c/d.jar"), None);
         assert_eq!(relative_path("https://example.com/readme.txt"), None);
+    }
+
+    #[tokio::test]
+    async fn a_client_jar_is_found_under_any_version_folder() {
+        let root = std::env::temp_dir()
+            .join(format!("crakrinth-client-{}", std::process::id()));
+        let jar = root.join("versions/1.0-loader/1.0-loader.jar");
+        std::fs::create_dir_all(jar.parent().unwrap()).unwrap();
+        std::fs::write(&jar, b"abc").unwrap();
+
+        let roots = [root.clone()];
+        let sha1 = "a9993e364706816aba3e25717850c26c9cd0d89d";
+        assert!(find_client_in(&roots, sha1, 3).await.is_some());
+        assert!(find_client_in(&roots, sha1, 4).await.is_none());
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     #[tokio::test]

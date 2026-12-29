@@ -183,7 +183,6 @@ async function applySelected() {
 	applying.value = true
 	try {
 		const outcome = await import_shared_settings(filePath.value, [...selected.value])
-		// The frontend keeps these two itself
 		if (outcome.ui.accent_color) setAccentColor(outcome.ui.accent_color)
 		if (outcome.ui.modrinth_account_enabled !== null) {
 			setModrinthSignInEnabled(outcome.ui.modrinth_account_enabled)
@@ -193,7 +192,6 @@ async function applySelected() {
 			title: formatMessage(messages.applied),
 			text: formatMessage(messages.appliedText),
 		})
-		// Reloading makes every page read the new settings
 		setTimeout(() => window.location.reload(), 1200)
 	} catch (error) {
 		addNotification({

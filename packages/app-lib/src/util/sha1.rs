@@ -1,6 +1,5 @@
 use sha1::Digest;
 
-/// SHA-1 with the processor's SHA instructions where they exist.
 #[derive(Clone, Default)]
 pub struct Sha1(sha1::Sha1);
 

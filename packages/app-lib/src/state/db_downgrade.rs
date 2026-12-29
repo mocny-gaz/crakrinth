@@ -8,22 +8,20 @@ const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 type Schema = BTreeMap<String, BTreeSet<String>>;
 
-/// What a downgrade removed, so a later upgrade can put the data back.
 #[derive(Serialize, Deserialize, Default)]
 struct Removed {
     tables: Vec<String>,
     columns: Vec<(String, String)>,
 }
 
-fn error(message: String) -> crate::Error {
+pub(super) fn error(message: String) -> crate::Error {
     crate::ErrorKind::OtherError(message).as_error()
 }
 
-fn quote(name: &str) -> String {
+pub(super) fn quote(name: &str) -> String {
     format!("\"{}\"", name.replace('"', "\"\""))
 }
 
-/// Path without extension of the backup made when going from `from` down to `to`.
 fn backup_stem(from: &str, to: &str) -> crate::Result<String> {
     let name = format!(
         "app-db-downgrade-from-{}-to-{}",
@@ -76,7 +74,6 @@ async fn schema(conn: &mut SqliteConnection) -> crate::Result<Schema> {
     Ok(schema)
 }
 
-/// Triggers, views and indexes created by SQL, as (kind, name).
 async fn objects(
     conn: &mut SqliteConnection,
 ) -> crate::Result<BTreeSet<(String, String)>> {
@@ -89,7 +86,6 @@ async fn objects(
     .collect())
 }
 
-/// An in-memory database holding exactly the schema this version expects.
 async fn reference_pool() -> crate::Result<Pool<Sqlite>> {
     let pool = SqlitePoolOptions::new()
         .max_connections(1)
@@ -101,16 +97,12 @@ async fn reference_pool() -> crate::Result<Pool<Sqlite>> {
     Ok(pool)
 }
 
-/// Run before migrations. If the database was migrated by a newer version,
-/// backs it up and strips everything this version does not know about.
-/// Returns the app version that last used the database.
 pub(crate) async fn prepare(
     pool: &Pool<Sqlite>,
 ) -> crate::Result<Option<String>> {
     prepare_inner(pool, true).await
 }
 
-/// Same as `prepare` for a throwaway copy of a database: writes no backup files.
 pub(crate) async fn prepare_copy(
     pool: &Pool<Sqlite>,
 ) -> crate::Result<Option<String>> {
@@ -266,9 +258,6 @@ async fn downgrade(
     Ok(())
 }
 
-/// Run after migrations. When upgrading back to a version this database was
-/// downgraded from, puts the data that the downgrade removed back in place.
-/// With no such backup the upgrade is just the normal migration.
 pub(crate) async fn restore(pool: &Pool<Sqlite>, previous: Option<&str>) {
     let Some(previous) = previous else { return };
     if previous == APP_VERSION {
@@ -389,7 +378,6 @@ mod tests {
     #[tokio::test]
     async fn downgrade_strips_newer_schema_and_upgrade_restores_it() {
         let dir = tempfile::tempdir().unwrap();
-        // SAFETY: this is the only test that touches the environment.
         unsafe { std::env::set_var("THESEUS_DB_BACKUP_DIR", dir.path()) };
 
         let options = SqliteConnectOptions::new()
@@ -419,7 +407,6 @@ mod tests {
             .await
             .unwrap();
 
-        // Downgrade: newer schema is gone and the old migrator accepts the database.
         let previous = prepare(&pool).await.unwrap();
         assert_eq!(previous.as_deref(), Some("9.9.9"));
         assert!(!has_table(&pool, "future_table").await.unwrap());
@@ -432,7 +419,6 @@ mod tests {
         sqlx::migrate!().run(&pool).await.unwrap();
         assert!(prepare(&pool).await.unwrap().is_some());
 
-        // Upgrade: the newer migrations run again, then the removed data returns.
         pretend_newer_version(&pool).await;
         restore_from(&pool, "9.9.9", APP_VERSION).await.unwrap();
         assert_eq!(

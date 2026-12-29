@@ -1,6 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
 
-/** Prefix of CurseForge project and file ids, so they never clash with Modrinth ids */
 export const CURSEFORGE_ID_PREFIX = 'curseforge:'
 
 export type ContentPlatform = 'modrinth' | 'curseforge'
@@ -184,7 +183,6 @@ export async function curseforge_install(
 	})
 }
 
-/** Loaders a CurseForge file for `loader` can run on, best first. Quilt also runs Fabric mods. */
 export function curseforgeLoaderCandidates(loader: string | null | undefined): string[] {
 	switch ((loader ?? '').toLowerCase()) {
 		case 'quilt':
@@ -210,11 +208,6 @@ export interface CurseforgeInstanceLike {
 
 export type CurseforgeCompatibility = 'ok' | 'no-loader' | 'loader' | 'version'
 
-/**
- * Whether a mod can be installed in an instance, judged from the loaders and game versions
- * CurseForge lists for it. An unknown list is never a reason to refuse: the install itself
- * answers precisely.
- */
 export function curseforgeCompatibility(
 	project: Pick<CurseforgeProject, 'loaders' | 'game_versions'>,
 	instance: Pick<CurseforgeInstanceLike, 'loader' | 'game_version'>,
@@ -230,7 +223,6 @@ export function curseforgeCompatibility(
 	return 'ok'
 }
 
-/** Whether a file can be installed in an instance */
 export function curseforgeFileCompatible(
 	file: Pick<CurseforgeFile, 'loaders' | 'game_versions'>,
 	instance: Pick<CurseforgeInstanceLike, 'loader' | 'game_version'>,
@@ -238,6 +230,5 @@ export function curseforgeFileCompatible(
 	const candidates = curseforgeLoaderCandidates(instance.loader)
 	if (candidates.length === 0) return false
 	if (!file.game_versions.includes(instance.game_version)) return false
-	// Old files carry no loader tag and are accepted
 	return file.loaders.length === 0 || candidates.some((c) => file.loaders.includes(c))
 }

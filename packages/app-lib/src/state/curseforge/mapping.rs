@@ -1,6 +1,3 @@
-//! Pure functions that translate between CurseForge data and what the rest of
-//! the app uses. Nothing here touches the network or the database.
-
 use super::types::*;
 use crate::state::ReleaseChannel;
 use chrono::DateTime;
@@ -26,8 +23,6 @@ pub fn cf_to_loader(id: u32) -> Option<&'static str> {
     }
 }
 
-/// Loaders a mod file written for `loader` can be installed for, best first.
-/// Quilt loads Fabric mods, so a Quilt instance falls back to Fabric files.
 pub fn loader_candidates(loader: &str) -> Vec<&'static str> {
     match loader.to_ascii_lowercase().as_str() {
         "quilt" => vec!["quilt", "fabric"],
@@ -38,8 +33,6 @@ pub fn loader_candidates(loader: &str) -> Vec<&'static str> {
     }
 }
 
-/// CurseForge tags files with plain strings in `gameVersions`, for example
-/// `["1.20.1", "Fabric", "Client", "Server"]`. This returns the loaders.
 pub fn loaders_in_game_versions(game_versions: &[String]) -> Vec<String> {
     let mut loaders = Vec::new();
     for entry in game_versions {
@@ -51,7 +44,6 @@ pub fn loaders_in_game_versions(game_versions: &[String]) -> Vec<String> {
     loaders
 }
 
-/// The Minecraft versions in a `gameVersions` list.
 pub fn minecraft_versions(game_versions: &[String]) -> Vec<String> {
     let mut versions = Vec::new();
     for entry in game_versions {
@@ -81,13 +73,9 @@ pub fn allowed_release_types(channel: ReleaseChannel) -> &'static [u32] {
     }
 }
 
-/// `(sortField, sortOrder)` for the sort names the browse page uses.
 pub fn sort_params(sort: &str) -> (u32, &'static str) {
     match sort {
-        // Featured
-        "relevance" | "" => (1, "desc"),
         "downloads" => (6, "desc"),
-        // CurseForge has no follower count, popularity is the closest sort
         "follows" => (2, "desc"),
         "newest" => (11, "desc"),
         "updated" => (3, "desc"),
@@ -97,15 +85,17 @@ pub fn sort_params(sort: &str) -> (u32, &'static str) {
 
 fn file_matches_loader(file: &CfFile, candidate: &str) -> bool {
     let loaders = loaders_in_game_versions(&file.game_versions);
-    // Old files carry no loader tag. They were returned for a loader filtered
-    // request, so they are not rejected here.
     loaders.is_empty() || loaders.iter().any(|loader| loader == candidate)
 }
 
-pub fn file_matches(file: &CfFile, game_version: &str, loader: &str) -> bool {
+fn has_game_version(file: &CfFile, game_version: &str) -> bool {
     file.game_versions
         .iter()
         .any(|version| version.trim() == game_version)
+}
+
+pub fn file_matches(file: &CfFile, game_version: &str, loader: &str) -> bool {
+    has_game_version(file, game_version)
         && loader_candidates(loader)
             .iter()
             .any(|candidate| file_matches_loader(file, candidate))
@@ -123,9 +113,6 @@ fn newest_first(a: &&CfFile, b: &&CfFile) -> Ordering {
         .then_with(|| b.id.cmp(&a.id))
 }
 
-/// The newest available file for the game version and loader whose release
-/// type the update channel allows. Loader candidates are tried in order, so a
-/// native Quilt file wins over a Fabric one.
 pub fn pick_best_file<'a>(
     files: &'a [CfFile],
     game_version: &str,
@@ -133,27 +120,17 @@ pub fn pick_best_file<'a>(
     channel: ReleaseChannel,
 ) -> Option<&'a CfFile> {
     let allowed = allowed_release_types(channel);
-    for candidate in loader_candidates(loader) {
-        let best = files
+    loader_candidates(loader).into_iter().find_map(|candidate| {
+        files
             .iter()
             .filter(|file| file.is_available)
             .filter(|file| allowed.contains(&file.release_type))
-            .filter(|file| {
-                file.game_versions
-                    .iter()
-                    .any(|version| version.trim() == game_version)
-            })
+            .filter(|file| has_game_version(file, game_version))
             .filter(|file| file_matches_loader(file, candidate))
-            .min_by(newest_first);
-        if best.is_some() {
-            return best;
-        }
-    }
-    None
+            .min_by(newest_first)
+    })
 }
 
-/// The highest file id in `latestFilesIndexes` for the game version, loader
-/// and channel. File ids grow with every upload, so the highest is the newest.
 pub fn pick_latest_index(
     indexes: &[CfFileIndex],
     game_version: &str,
@@ -161,26 +138,18 @@ pub fn pick_latest_index(
     channel: ReleaseChannel,
 ) -> Option<u64> {
     let allowed = allowed_release_types(channel);
-    for candidate in loader_candidates(loader) {
-        let Some(cf_loader) = loader_to_cf(candidate) else {
-            continue;
-        };
-        let best = indexes
+    loader_candidates(loader).into_iter().find_map(|candidate| {
+        let cf_loader = loader_to_cf(candidate)?;
+        indexes
             .iter()
             .filter(|index| index.game_version.trim() == game_version)
             .filter(|index| index.mod_loader == Some(cf_loader))
             .filter(|index| allowed.contains(&index.release_type))
             .map(|index| index.file_id)
-            .max();
-        if best.is_some() {
-            return best;
-        }
-    }
-    None
+            .max()
+    })
 }
 
-/// Only HTTPS downloads from CurseForge's own CDN hosts are accepted, so a
-/// malformed or hijacked API response cannot point the app anywhere else.
 pub fn is_trusted_download_url(url: &str) -> bool {
     let Ok(parsed) = url::Url::parse(url) else {
         return false;
@@ -205,7 +174,6 @@ pub fn file_sha1(file: &CfFile) -> Option<String> {
         .map(|hash| hash.value.to_ascii_lowercase())
 }
 
-/// `relationType` 3 is a required dependency.
 pub fn required_dependency_ids(file: &CfFile) -> Vec<u64> {
     let mut ids = Vec::new();
     for dependency in &file.dependencies {
@@ -227,47 +195,43 @@ pub fn normalize_name(value: &str) -> String {
         .collect()
 }
 
-/// Whether a dependency looks like it is already installed under another
-/// source. Two copies of the same mod make Fabric and Forge refuse to start,
-/// so this errs on the side of not installing a second copy.
+fn matches_installed(
+    slug: &str,
+    name: &str,
+    installed_names: &[String],
+    partial: fn(&str, &str) -> bool,
+) -> bool {
+    let wanted = [normalize_name(slug), normalize_name(name)];
+    installed_names.iter().any(|installed| {
+        let installed = normalize_name(installed);
+        !installed.is_empty()
+            && wanted.iter().any(|wanted| {
+                installed == *wanted
+                    || (wanted.len() >= 4 && partial(&installed, wanted))
+            })
+    })
+}
+
 pub fn looks_installed(
     dependency_slug: &str,
     dependency_name: &str,
     installed_names: &[String],
 ) -> bool {
-    let slug = normalize_name(dependency_slug);
-    let name = normalize_name(dependency_name);
-    installed_names.iter().any(|installed| {
-        let installed = normalize_name(installed);
-        if installed.is_empty() {
-            return false;
-        }
-        (slug.len() >= 4 && installed.contains(&slug))
-            || (name.len() >= 4 && installed.contains(&name))
-            || installed == slug
-            || installed == name
-    })
+    matches_installed(
+        dependency_slug,
+        dependency_name,
+        installed_names,
+        |installed, wanted| installed.contains(wanted),
+    )
 }
 
-/// Whether a mod may already be in the instance from another source. Looser
-/// than `looks_installed` on purpose: it only raises a warning, so a false
-/// alarm costs a glance while a missed duplicate costs a crashing game.
 pub fn possibly_installed(
     slug: &str,
     name: &str,
     installed_names: &[String],
 ) -> bool {
-    let slug = normalize_name(slug);
-    let name = normalize_name(name);
-    installed_names.iter().any(|installed| {
-        let installed = normalize_name(installed);
-        if installed.is_empty() {
-            return false;
-        }
-        (slug.len() >= 4 && installed.starts_with(&slug))
-            || (name.len() >= 4 && installed.starts_with(&name))
-            || installed == slug
-            || installed == name
+    matches_installed(slug, name, installed_names, |installed, wanted| {
+        installed.starts_with(wanted)
     })
 }
 
@@ -726,7 +690,6 @@ mod tests {
             "Architectury API",
             &installed
         ));
-        // Short names must not match everything
         assert!(!looks_installed(
             "jei",
             "JEI",

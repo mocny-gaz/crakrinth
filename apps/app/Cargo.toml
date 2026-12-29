@@ -1,6 +1,5 @@
 [package]
 name = "theseus_gui"
-# The actual version is set by the release workflow on tagging
 version = "0.17.10"
 edition.workspace = true
 description = "Crakrinth is a desktop application for managing your Minecraft mods"

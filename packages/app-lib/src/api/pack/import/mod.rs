@@ -192,7 +192,7 @@ async fn import_instance_inner(
         }
         ImportLauncherType::Crystal => {
             crystal::import_crystal(
-                base_path.join("instances").join(instance_folder), // path to the instance in the Crystal Launcher folder
+                base_path.join("instances").join(instance_folder),
                 instance_id,
                 reporter.clone(),
                 details.clone(),

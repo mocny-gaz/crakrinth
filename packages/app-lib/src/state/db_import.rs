@@ -1,3 +1,4 @@
+use super::db_downgrade::{error, quote};
 use super::dirs::INSTANCES_FOLDER_NAME;
 use crate::event::LoadingBarType;
 use crate::event::emit::{emit_loading, init_loading};
@@ -8,8 +9,6 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use tokio::sync::mpsc::UnboundedSender;
 
-/// Tables copied row by row. Keys are text ids, so rows never collide with
-/// different data; rows that already exist are left alone.
 const COPIED_TABLES: &[&str] = &[
     "attached_world_data",
     "instance_content_sets",
@@ -31,7 +30,6 @@ const COPIED_TABLES: &[&str] = &[
     "modrinth_users",
 ];
 
-/// Settings that describe this install, not the user's preferences.
 const KEPT_SETTINGS: &[&str] = &[
     "id",
     "custom_dir",
@@ -49,12 +47,23 @@ pub struct ImportSummary {
     pub accounts: usize,
 }
 
-fn error(message: String) -> crate::Error {
-    crate::ErrorKind::OtherError(message).as_error()
-}
-
-fn quote(name: &str) -> String {
-    format!("\"{}\"", name.replace('"', "\"\""))
+fn insert_lists(
+    columns: &[String],
+    replaced: &str,
+    value: &str,
+) -> (String, String) {
+    let names = columns.iter().map(|column| quote(column));
+    let values = columns.iter().map(|column| {
+        if column == replaced {
+            value.to_string()
+        } else {
+            quote(column)
+        }
+    });
+    (
+        names.collect::<Vec<_>>().join(", "),
+        values.collect::<Vec<_>>().join(", "),
+    )
 }
 
 fn copy_dir(
@@ -88,7 +97,6 @@ fn dir_size(path: &Path) -> u64 {
         .sum()
 }
 
-/// Columns that exist in both this database and the attached `src` one.
 async fn common_columns(
     conn: &mut SqliteConnection,
     table: &str,
@@ -159,9 +167,6 @@ pub(crate) async fn list_instances(
         .collect())
 }
 
-/// Copies instances, accounts and settings out of another Modrinth App data
-/// folder. Nothing in that folder is changed or moved. The current database
-/// is backed up first and the database part is a single transaction.
 pub(crate) async fn import_folder(
     pool: &Pool<Sqlite>,
     instances_dir: &Path,
@@ -240,7 +245,6 @@ async fn merge(
             .into_iter()
             .collect::<BTreeSet<_>>();
 
-    // Pick a free folder name for every new instance and copy its folder.
     let total = new_instances
         .iter()
         .map(|(_, path)| dir_size(&source_instances.join(path)))
@@ -248,13 +252,13 @@ async fn merge(
     let mut plan = Vec::new();
     for (id, path) in new_instances {
         let mut target = path.clone();
-        let mut suffix = 1;
+        let mut suffix = 0;
         while taken.contains(&target) || instances_dir.join(&target).exists() {
             suffix += 1;
-            target = if suffix == 2 {
+            target = if suffix == 1 {
                 format!("{path}-imported")
             } else {
-                format!("{path}-imported-{}", suffix - 1)
+                format!("{path}-imported-{suffix}")
             };
         }
         taken.insert(target.clone());
@@ -274,22 +278,7 @@ async fn merge(
         .await?;
 
     let columns = common_columns(&mut tx, "instances").await?;
-    let names = columns
-        .iter()
-        .map(|column| quote(column))
-        .collect::<Vec<_>>()
-        .join(", ");
-    let values = columns
-        .iter()
-        .map(|column| {
-            if column == "path" {
-                "?".into()
-            } else {
-                quote(column)
-            }
-        })
-        .collect::<Vec<_>>()
-        .join(", ");
+    let (names, values) = insert_lists(&columns, "path", "?");
     for (id, _, path) in &plan {
         sqlx::query(&format!(
             "INSERT INTO main.instances ({names}) SELECT {values} FROM src.instances WHERE id = ?"
@@ -305,23 +294,16 @@ async fn merge(
         if columns.is_empty() {
             continue;
         }
-        let names = columns
-            .iter()
-            .map(|column| quote(column))
-            .collect::<Vec<_>>()
-            .join(", ");
-        let values = columns
-            .iter()
-            .map(|column| {
-                if *table == "minecraft_users" && column == "active" {
-                    // Only one account may be the active one.
-                    "CASE WHEN EXISTS (SELECT 1 FROM main.minecraft_users WHERE active) THEN 0 ELSE active END".to_string()
-                } else {
-                    quote(column)
-                }
-            })
-            .collect::<Vec<_>>()
-            .join(", ");
+        let replaced = if *table == "minecraft_users" {
+            "active"
+        } else {
+            ""
+        };
+        let (names, values) = insert_lists(
+            &columns,
+            replaced,
+            "CASE WHEN EXISTS (SELECT 1 FROM main.minecraft_users WHERE active) THEN 0 ELSE active END",
+        );
         let table = quote(table);
         sqlx::query(&format!(
             "INSERT OR IGNORE INTO main.{table} ({names}) SELECT {values} FROM src.{table}"
@@ -422,7 +404,6 @@ mod tests {
     #[tokio::test]
     async fn imports_instances_accounts_and_settings_once() {
         let root = tempfile::tempdir().unwrap();
-        // SAFETY: only this test in this module touches the environment.
         unsafe {
             std::env::set_var(
                 "THESEUS_DB_BACKUP_DIR",
@@ -477,7 +458,6 @@ mod tests {
             }
         );
 
-        // Name clash gets a new folder, everything is copied, source is untouched.
         assert!(instances_dir.join("Pack-imported/mods/a.jar").is_file());
         assert!(source_dir.join("profiles/Pack/mods/a.jar").is_file());
         let paths = sqlx::query_scalar::<_, String>(
@@ -488,7 +468,6 @@ mod tests {
         .unwrap();
         assert_eq!(paths, ["Other", "Pack", "Pack-imported"]);
 
-        // Existing active account wins; settings carried over.
         let active = sqlx::query_scalar::<_, String>(
             "SELECT username FROM minecraft_users WHERE active",
         )
@@ -510,7 +489,6 @@ mod tests {
                 .unwrap();
         assert_eq!(theme, "light");
 
-        // Running it again adds nothing.
         let again = import_folder(&dest, &instances_dir, &source_dir, None)
             .await
             .unwrap();

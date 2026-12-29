@@ -59,7 +59,6 @@ const modpack = ref()
 if (props.instance.link) {
 	nextTick().then(async () => {
 		try {
-			// Cached data is shown at once. Forcing a refresh made every card wait on the network.
 			modpack.value = await get_project(props.instance.link?.project_id)
 		} catch (error) {
 			console.warn('Could not load the linked project', error)

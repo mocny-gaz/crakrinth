@@ -24,13 +24,11 @@ type GithubRelease = {
 	assets: { name: string; browser_download_url: string }[]
 }
 
-/** "0.17.10+2" is build 2 of base version 0.17.10. A plain "0.17.10" is build 0. */
 export function parseAppVersion(version: string) {
 	const [base, build = ''] = version.split('+')
 	return { base, build: /^\d+$/.test(build) ? Number(build) : 0 }
 }
 
-/** Release tags write build 2 of 0.17.10 as crak-v0.17.10.2, because a plus sign is awkward in URLs and file names. */
 function tagToAppVersion(tagVersion: string) {
 	const match = tagVersion.match(/^(\d+\.\d+\.\d+)\.(\d+)$/)
 	return match ? `${match[1]}+${match[2]}` : tagVersion
@@ -53,11 +51,10 @@ function loadCached(): ForkRelease[] {
 	}
 }
 
-/** Shared by the Updates tab so the check button and the version picker show the same list. */
 export const forkReleases = ref<ForkRelease[]>(loadCached())
 
 export async function refreshForkReleases() {
-	const response = await fetch(RELEASES_URL)
+	const response = await fetch(RELEASES_URL, { signal: AbortSignal.timeout(30_000) })
 	if (!response.ok) throw new Error(`GitHub returned ${response.status}`)
 	const releases: GithubRelease[] = await response.json()
 	const found: ForkRelease[] = []
@@ -76,12 +73,11 @@ export async function refreshForkReleases() {
 	try {
 		localStorage.setItem(STORAGE_KEY, JSON.stringify(found))
 	} catch {
-		// the list still works without the cache
+		// list still works without the cache
 	}
 	return found
 }
 
-/** Newer builds of the same base version, newest first. These carry new fork features. */
 export function newerBuildsOfVersion(releases: ForkRelease[], current: string) {
 	const now = parseAppVersion(current)
 	return releases

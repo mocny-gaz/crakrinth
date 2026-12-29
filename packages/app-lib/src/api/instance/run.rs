@@ -44,9 +44,6 @@ pub async fn run(
     run_credentials(instance_id, &default_account, quick_play_type).await
 }
 
-/// An instance that came from another folder or launcher is marked installed,
-/// but this app has none of the Minecraft files for it yet. Install them
-/// before the launch needs them. Files that are already there are kept.
 async fn ensure_minecraft_files(
     context: &InstanceLaunchContext,
     state: &State,
