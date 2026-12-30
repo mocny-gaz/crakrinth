@@ -36,6 +36,7 @@ pub fn init<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
             instance_get_linked_modpack_content,
             instance_get_optimal_jre_key,
             instance_get_full_path,
+            instance_set_optifine,
             instance_get_mod_full_path,
             instance_check_installed,
             instance_update_all,
@@ -567,6 +568,14 @@ pub async fn instance_get_linked_modpack_content(
         cache_behaviour,
     )
     .await?)
+}
+
+#[tauri::command]
+pub async fn instance_set_optifine(
+    instance_id: &str,
+    path: PathBuf,
+) -> Result<()> {
+    Ok(theseus::instance::set_optifine(instance_id, &path).await?)
 }
 
 #[tauri::command]

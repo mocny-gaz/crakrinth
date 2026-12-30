@@ -155,6 +155,7 @@ export interface CreationFlowContextValue {
 
 	// Loader/version state (custom setup)
 	selectedLoader: Ref<string | null>
+	wantsOptifine: Ref<boolean>
 	selectedGameVersion: Ref<string | null>
 	loaderVersionType: Ref<LoaderVersionType>
 	selectedLoaderVersion: Ref<string | null>
@@ -292,6 +293,7 @@ export function createCreationFlowContext(
 	})
 
 	const selectedLoader = ref<string | null>(null)
+	const wantsOptifine = ref(false)
 	const selectedGameVersion = ref<string | null>(null)
 	const loaderVersionType = ref<LoaderVersionType>('stable')
 	const selectedLoaderVersion = ref<string | null>(null)
@@ -447,6 +449,7 @@ export function createCreationFlowContext(
 		instanceIconPath.value = null
 
 		selectedLoader.value = null
+		wantsOptifine.value = false
 		selectedGameVersion.value = null
 		loaderVersionType.value = 'stable'
 		selectedLoaderVersion.value = null
@@ -570,6 +573,7 @@ export function createCreationFlowContext(
 		instanceIconUrl,
 		instanceIconPath,
 		selectedLoader,
+		wantsOptifine,
 		selectedGameVersion,
 		loaderVersionType,
 		selectedLoaderVersion,

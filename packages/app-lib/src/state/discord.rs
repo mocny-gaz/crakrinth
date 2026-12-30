@@ -86,6 +86,8 @@ pub(crate) fn presence_lines(
             truncate(&format!("Singleplayer: {world}"), MAX_LINE_LENGTH)
         }
         PresenceTarget::Multiplayer { host, port } => {
+            // the game logs the resolved name with a trailing dot
+            let host = host.trim_end_matches('.');
             if is_private_host(host) {
                 "Multiplayer (local network)".to_string()
             } else if *port == 25565 {
@@ -126,33 +128,28 @@ async fn detect_target(instance_id: &str) -> Option<PresenceTarget> {
 
 pub fn spawn_presence_loop() {
     tokio::spawn(async move {
-        let mut shown: Option<(String, String)> = None;
         loop {
             tokio::select! {
                 () = tokio::time::sleep(PRESENCE_POLL) => {}
                 () = WAKE_PRESENCE.notified() => {}
             }
-            if let Err(error) = presence_tick(&mut shown).await {
+            if let Err(error) = presence_tick().await {
                 tracing::debug!("Discord presence update failed: {error}");
             }
         }
     });
 }
 
-async fn presence_tick(
-    shown: &mut Option<(String, String)>,
-) -> crate::Result<()> {
+async fn presence_tick() -> crate::Result<()> {
     let state = State::get().await?;
     let running = state.process_manager.get_all();
     let Some(process) = running.first() else {
         forget_server_join();
-        *shown = None;
         return Ok(());
     };
 
     let settings = crate::state::Settings::get(&state.pool).await?;
     if !settings.discord_rpc {
-        *shown = None;
         return Ok(());
     }
 
@@ -170,24 +167,16 @@ async fn presence_tick(
     let (details, line) =
         presence_lines(&process.instance_name, target.as_ref());
 
+    // sent every time, so a Discord that starts late or restarts still gets it
     match line {
         Some(line) => {
-            let wanted = (details.clone(), line.clone());
-            if shown.as_ref() != Some(&wanted) {
-                state
-                    .discord_rpc
-                    .set_detailed_activity(&details, &line, true)
-                    .await?;
-                *shown = Some(wanted);
-            }
+            state
+                .discord_rpc
+                .set_detailed_activity(&details, &line, true)
+                .await
         }
-        None => {
-            if shown.take().is_some() {
-                state.discord_rpc.set_activity(&details, true).await?;
-            }
-        }
+        None => state.discord_rpc.set_activity(&details, true).await,
     }
-    Ok(())
 }
 
 pub struct DiscordGuard {
@@ -405,6 +394,9 @@ mod tests {
                 "{host}"
             );
         }
+        let (_, line) =
+            presence_lines("Pack", Some(&server("mc.example.net.", 25565)));
+        assert_eq!(line.as_deref(), Some("Multiplayer: mc.example.net"));
         let (_, line) = presence_lines("Pack", Some(&server("8.8.8.8", 25565)));
         assert_eq!(line.as_deref(), Some("Multiplayer: 8.8.8.8"));
     }

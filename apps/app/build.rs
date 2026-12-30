@@ -208,6 +208,7 @@ fn main() {
                         "instance_get_linked_modpack_content",
                         "instance_get_optimal_jre_key",
                         "instance_get_full_path",
+                        "instance_set_optifine",
                         "instance_get_mod_full_path",
                         "instance_list",
                         "instance_check_installed",

@@ -33,6 +33,7 @@ use tokio::process::Command;
 
 mod args;
 pub(crate) mod hooks;
+pub mod optifine;
 
 pub mod download;
 pub mod quick_play_version;
@@ -996,6 +997,17 @@ pub async fn launch_minecraft(
     let (main_class_keep_alive, main_class_path) =
         get_resource_file!(env "JAVA_JARS_DIR" / "theseus.jar")?;
 
+    let optifine = if content_set.loader == ModLoader::Vanilla {
+        optifine::prepare(&instance_path, &client_path, &java_version.path)
+            .await?
+    } else {
+        None
+    };
+    let mut launcher_class_path: Vec<&std::path::Path> = vec![&main_class_path];
+    launcher_class_path
+        .extend(optifine.iter().flatten().map(|path| path.as_path()));
+    launcher_class_path.push(&client_path);
+
     let rpc_server = RpcServerBuilder::new().launch().await?;
 
     command.args(
@@ -1008,7 +1020,7 @@ pub async fn launch_minecraft(
             &args::get_class_paths(
                 &state.directories.libraries_dir(),
                 version_info.libraries.as_slice(),
-                &[&main_class_path, &client_path],
+                &launcher_class_path,
                 &java_version.architecture,
                 minecraft_updated,
             )?,
@@ -1041,7 +1053,11 @@ pub async fn launch_minecraft(
 
     command
         .arg("com.modrinth.theseus.MinecraftLaunch")
-        .arg(version_info.main_class.clone())
+        .arg(if optifine.is_some() {
+            "net.minecraft.launchwrapper.Launch".to_string()
+        } else {
+            version_info.main_class.clone()
+        })
         .args(
             args::get_minecraft_arguments(
                 args.get(&d::minecraft::ArgumentType::Game)
@@ -1060,6 +1076,13 @@ pub async fn launch_minecraft(
             )
             .await?
             .into_iter(),
+        )
+        .args(
+            optifine
+                .is_some()
+                .then_some(["--tweakClass", "optifine.OptiFineTweaker"])
+                .into_iter()
+                .flatten(),
         )
         .current_dir(instance_path.clone());
 

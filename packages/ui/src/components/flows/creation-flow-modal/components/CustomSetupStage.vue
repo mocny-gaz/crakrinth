@@ -32,7 +32,7 @@
 					: formatMessage(messages.contentLoaderLabel)
 			}}</span>
 			<Chips
-				v-model="selectedLoader"
+				v-model="loaderChip"
 				:items="effectiveLoaders"
 				:format-label="formatLoaderLabel"
 				:never-empty="false"
@@ -262,11 +262,20 @@ function formatLoaderVersionTypeLabel(type: LoaderVersionType): string {
 	}
 }
 
+// OptiFine runs on a vanilla instance, so the rest of the form treats it as vanilla
+const loaderChip = computed({
+	get: () => (ctx.wantsOptifine.value ? 'optifine' : selectedLoader.value),
+	set: (value) => {
+		ctx.wantsOptifine.value = value === 'optifine'
+		selectedLoader.value = value === 'optifine' ? 'vanilla' : value
+	},
+})
+
 // For instance flow, prepend 'vanilla' to available loaders.
 // For server flows, vanilla is a separate option in the setup type stage, so exclude it here.
 const effectiveLoaders = computed(() => {
 	if (ctx.flowType === 'instance') {
-		return ['vanilla', ...ctx.availableLoaders.filter((l) => l !== 'vanilla')]
+		return ['vanilla', ...ctx.availableLoaders.filter((l) => l !== 'vanilla'), 'optifine']
 	}
 	if (ctx.flowType === 'server-onboarding' || ctx.flowType === 'reset-server') {
 		return ctx.availableLoaders.filter((l) => l !== 'vanilla')

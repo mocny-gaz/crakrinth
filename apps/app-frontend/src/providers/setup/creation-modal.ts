@@ -3,6 +3,8 @@ import type {
 	CreationFlowContextValue,
 	CreationFlowModal,
 } from '@modrinth/ui'
+import { invoke } from '@tauri-apps/api/core'
+import { open } from '@tauri-apps/plugin-dialog'
 import { provide, ref, useTemplateRef } from 'vue'
 import type { ComponentExposed } from 'vue-component-type-helpers'
 import { useRouter } from 'vue-router'
@@ -141,13 +143,33 @@ export function setupCreationModal(notificationManager: AbstractWebNotificationM
 			const iconPath = config.instanceIconPath.value ?? null
 			const name = config.instanceName.value.trim() || config.autoInstanceName.value
 
-			await install_create_instance({
+			const gameVersion = config.selectedGameVersion.value!
+			let optifineJar: string | null = null
+			if (config.wantsOptifine.value) {
+				optifineJar = await open({
+					title: `Choose the OptiFine ${gameVersion} jar downloaded from optifine.net`,
+					filters: [{ name: 'OptiFine', extensions: ['jar'] }],
+				})
+				if (!optifineJar) return
+				if (!optifineJar.includes(`_${gameVersion}_`)) {
+					handleError(new Error(`Choose an OptiFine jar made for Minecraft ${gameVersion}.`))
+					return
+				}
+			}
+
+			const job = await install_create_instance({
 				name,
-				gameVersion: config.selectedGameVersion.value!,
+				gameVersion,
 				loader: loader as InstanceLoader,
 				loaderVersion,
 				iconPath,
 			}).catch(handleError)
+			if (optifineJar && job?.instance_id) {
+				await invoke('plugin:instance|instance_set_optifine', {
+					instanceId: job.instance_id,
+					path: optifineJar,
+				})
+			}
 
 			trackEvent('InstanceCreate', {
 				source: 'CreationModal',

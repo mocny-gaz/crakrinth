@@ -27,3 +27,15 @@ pub async fn get_mod_full_path(
 ) -> crate::Result<PathBuf> {
     Ok(get_full_path(instance_id).await?.join(project_path))
 }
+
+/// Keeps the OptiFine jar the user picked in the instance folder, launch picks it up from there
+pub async fn set_optifine(
+    instance_id: &str,
+    source: &std::path::Path,
+) -> crate::Result<()> {
+    let folder = get_full_path(instance_id).await?;
+    crate::util::io::create_dir_all(&folder).await?;
+    crate::util::io::copy(source, folder.join(crate::launcher::optifine::JAR))
+        .await?;
+    Ok(())
+}

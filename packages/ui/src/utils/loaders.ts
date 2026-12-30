@@ -13,6 +13,7 @@ export const loaderDisplayNames: Record<string, string> = {
 	purpur: 'Purpur',
 	bukkit: 'Bukkit',
 	vanilla: 'Vanilla',
+	optifine: 'OptiFine',
 }
 
 export const formatLoaderLabel = (item: string) =>
