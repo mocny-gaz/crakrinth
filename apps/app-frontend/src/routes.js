@@ -71,11 +71,6 @@ export default new createRouter({
 			},
 		},
 		{
-			path: '/curseforge/:id',
-			name: 'CurseforgeProject',
-			component: () => import('@/pages/curseforge/Index.vue'),
-		},
-		{
 			path: '/project/:id',
 			name: 'Project',
 			component: Project.Index,

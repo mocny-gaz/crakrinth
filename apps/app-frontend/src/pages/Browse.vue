@@ -29,29 +29,20 @@ import {
 } from '@modrinth/ui'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { convertFileSrc } from '@tauri-apps/api/core'
-import { openUrl } from '@tauri-apps/plugin-opener'
 import type { Ref } from 'vue'
-import { computed, inject, ref, shallowRef, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import type { LocationQuery } from 'vue-router'
 import { useRoute, useRouter } from 'vue-router'
 
-import ContentSourceSwitch from '@/components/ui/ContentSourceSwitch.vue'
 import ContextMenu from '@/components/ui/ContextMenu.vue'
-import CurseforgeInstallModal from '@/components/ui/modal/CurseforgeInstallModal.vue'
 import { useAppServerBrowse } from '@/composables/browse/use-app-server-browse'
-import { errorMessage, useCurseforgeInstall } from '@/composables/curseforge/use-curseforge-install'
 import { useAppEvent } from '@/composables/use-app-event'
-import { get_project, get_search_results_v3, get_version_many } from '@/helpers/cache.js'
 import {
-	type ContentPlatform,
-	curseforge_categories,
-	curseforge_installed_mod_ids,
-	curseforge_key_status,
-	CURSEFORGE_LOADERS,
-	curseforge_search,
-	type CurseforgeProject,
-	type CurseforgeSearchParams,
-} from '@/helpers/curseforge'
+	fresh_or_saved,
+	get_project,
+	get_search_results_v3,
+	get_version_many,
+} from '@/helpers/cache.js'
 import {
 	get_installed_project_ids as getInstalledProjectIds,
 	list as listInstances,
@@ -64,7 +55,6 @@ import {
 	instanceKeys,
 	instanceLinkedProjectQueryOptions,
 } from '@/pages/instance/query-options'
-import { appSettingsModalOpenCurseforgeKey } from '@/providers/app-settings-modal'
 import { type BreadcrumbDefinition, injectBreadcrumbManager } from '@/providers/breadcrumbs'
 import { injectContentInstall } from '@/providers/content-install'
 import { injectServerInstall } from '@/providers/server-install'
@@ -198,66 +188,10 @@ const [categories, loaders, availableGameVersions] = await Promise.all([
 		.then(ref<Labrinth.Tags.v2.GameVersion[]>),
 ])
 
-const contentSource = ref<ContentPlatform>(
-	route.query.src === 'curseforge' ? 'curseforge' : 'modrinth',
-)
-const sourceSwitchVisible = computed(() => route.params.projectType === 'mod')
-const isCurseforge = computed(
-	() => sourceSwitchVisible.value && contentSource.value === 'curseforge',
-)
-
-const curseforgeKeyQuery = useQuery({
-	queryKey: ['curseforge', 'key-status'],
-	queryFn: curseforge_key_status,
-	staleTime: 60_000,
-})
-await curseforgeKeyQuery.suspense().catch(() => undefined)
-const curseforgeConfigured = computed(() => curseforgeKeyQuery.data.value?.configured ?? false)
-const curseforgeCategoriesQuery = useQuery({
-	queryKey: ['curseforge', 'categories'],
-	queryFn: curseforge_categories,
-	enabled: curseforgeConfigured,
-	staleTime: 30 * 60_000,
-	retry: false,
-})
-if (contentSource.value === 'curseforge' && curseforgeConfigured.value) {
-	await curseforgeCategoriesQuery.suspense().catch(() => undefined)
-}
-const curseforgeCategories = computed(() => curseforgeCategoriesQuery.data.value ?? [])
-const curseforgeTagCategories = computed<Labrinth.Tags.v2.Category[]>(() => {
-	const seen = new Set<string>()
-	return curseforgeCategories.value
-		.filter((category) => {
-			const key = category.name.toLowerCase()
-			if (seen.has(key)) return false
-			seen.add(key)
-			return true
-		})
-		.map((category) => ({
-			name: category.name,
-			project_type: 'mod',
-			header: 'categories',
-			icon: '',
-		}))
-})
-const curseforgeError = ref<string | null>(null)
-const curseforgeNotice = ref<string | null>(null)
-const curseforgeProjects = new Map<string, CurseforgeProject>()
-const installedCurseforgeIds = ref<Set<number>>(new Set())
-const newlyInstalledCurseforgeIds = ref<Set<number>>(new Set())
-const hiddenCurseforgeIds = ref<Set<number>>(new Set())
-const installingCurseforgeIds = ref<Set<number>>(new Set())
-const allCurseforgeInstalledIds = computed(
-	() => new Set([...installedCurseforgeIds.value, ...newlyInstalledCurseforgeIds.value]),
-)
-const curseforgeInstallModal = ref<InstanceType<typeof CurseforgeInstallModal> | null>(null)
-const openCurseforgeSettings = inject(appSettingsModalOpenCurseforgeKey, null)
-const { installMod: installCurseforgeMod } = useCurseforgeInstall()
-
 const tags: Ref<Tags> = computed(() => ({
 	gameVersions: availableGameVersions.value ?? [],
 	loaders: loaders.value ?? [],
-	categories: isCurseforge.value ? curseforgeTagCategories.value : (categories.value ?? []),
+	categories: categories.value ?? [],
 }))
 
 if (isFromWorlds.value && route.params.projectType !== 'server') {
@@ -276,7 +210,6 @@ function syncHiddenInstanceProjectIds() {
 		...(installedProjectIds.value ?? []),
 		...newlyInstalled.value,
 	])
-	hiddenCurseforgeIds.value = allCurseforgeInstalledIds.value
 	hiddenInstanceProjectIdsInitialized.value = true
 }
 
@@ -345,22 +278,6 @@ async function refreshInstalledProjectIds() {
 	installedProjectIds.value = ids
 }
 
-async function refreshInstalledCurseforgeIds() {
-	const targetInstanceId = route.query.i
-	if (typeof targetInstanceId !== 'string' || !targetInstanceId || isFromWorlds.value) {
-		installedCurseforgeIds.value = new Set()
-		return
-	}
-	try {
-		installedCurseforgeIds.value = new Set(await curseforge_installed_mod_ids(targetInstanceId))
-		if (hiddenCurseforgeIds.value.size === 0) {
-			hiddenCurseforgeIds.value = new Set(installedCurseforgeIds.value)
-		}
-	} catch (error) {
-		debugLog('curseforge installed ids failed', error)
-	}
-}
-
 async function initInstanceContext() {
 	debugLog('initInstanceContext', {
 		queryI: route.query.i,
@@ -369,7 +286,6 @@ async function initInstanceContext() {
 	})
 	await Promise.all([
 		refreshInstalledProjectIds(),
-		refreshInstalledCurseforgeIds(),
 		route.query.i ? instanceQuery.suspense().catch(handleError) : Promise.resolve(),
 	])
 
@@ -470,28 +386,6 @@ window.addEventListener('online', () => {
 })
 
 const messages = defineMessages({
-	contentFromCurseforge: {
-		id: 'app.browse.content-from-curseforge',
-		defaultMessage: 'Content from CurseForge',
-	},
-	curseforgeSingleFilter: {
-		id: 'app.browse.curseforge.single-filter',
-		defaultMessage:
-			'CurseForge filters by one version, one loader and one category at a time. Only the first of each is used.',
-	},
-	downloadOnCurseforge: {
-		id: 'app.browse.curseforge.download-on-curseforge',
-		defaultMessage: 'Download on CurseForge',
-	},
-	distributionBlocked: {
-		id: 'app.browse.curseforge.distribution-blocked',
-		defaultMessage:
-			'The author only allows downloads from CurseForge. Open the page to download it there.',
-	},
-	openOnCurseforge: {
-		id: 'app.browse.curseforge.open',
-		defaultMessage: 'Open on CurseForge',
-	},
 	contentFromModrinth: {
 		id: 'app.browse.content-from-modrinth',
 		defaultMessage: 'Content from Modrinth',
@@ -754,9 +648,6 @@ function getCardActions(
 	if (currentProjectType === 'server') {
 		return getServerCardActions(result)
 	}
-	if (isCurseforgeResult(result)) {
-		return getCurseforgeCardActions(result as CurseforgeHit)
-	}
 
 	const projectResult = result as Labrinth.Search.v3.ResultSearchProject & {
 		installed?: boolean
@@ -840,18 +731,13 @@ function onSearchResultsInstalled(ids: string[]) {
 }
 
 async function search(requestParams: string) {
-	if (isCurseforge.value) {
-		return await searchCurseforge()
-	}
-	curseforgeError.value = null
-	curseforgeNotice.value = null
 	debugLog('searching v3', requestParams)
 	const isServer = projectType.value === 'server'
 
 	const rawResults = await queryClient.fetchQuery({
 		queryKey: ['search', 'v3', requestParams],
 		queryFn: () =>
-			get_search_results_v3(requestParams, 'must_revalidate') as Promise<{
+			fresh_or_saved(get_search_results_v3, requestParams) as Promise<{
 				result: Labrinth.Search.v3.SearchResults & {
 					hits: (Labrinth.Search.v3.ResultSearchProject & { installed?: boolean })[]
 				}
@@ -908,256 +794,6 @@ async function search(requestParams: string) {
 	}
 }
 
-type CurseforgeHit = Labrinth.Search.v3.ResultSearchProject & {
-	installed?: boolean
-	curseforge_mod_id: number
-}
-
-function isCurseforgeResult(result: { project_id?: string | null }): boolean {
-	return !!result.project_id?.startsWith('curseforge:')
-}
-
-function toCurseforgeHit(project: CurseforgeProject): CurseforgeHit {
-	curseforgeProjects.set(project.project_id, project)
-	return {
-		version_id: '',
-		project_id: project.project_id,
-		project_types: ['mod'],
-		all_project_types: ['mod'],
-		slug: project.slug,
-		author: project.author,
-		author_id: null,
-		organization: null,
-		organization_id: null,
-		name: project.title,
-		summary: project.summary,
-		categories: project.categories.map((category) => category.name),
-		display_categories: project.categories.slice(0, 3).map((category) => category.name),
-		downloads: project.downloads,
-		follows: project.likes,
-		icon_url: project.icon_url,
-		date_created: project.date_created,
-		date_modified: project.date_modified,
-		license: '',
-		gallery: [],
-		featured_gallery: project.screenshots[0]?.thumbnail_url ?? project.screenshots[0]?.url ?? null,
-		color: null,
-		loaders: project.loaders,
-		installed: !!instance.value && allCurseforgeInstalledIds.value.has(project.mod_id),
-		curseforge_mod_id: project.mod_id,
-	}
-}
-
-function currentCurseforgeParams(): CurseforgeSearchParams {
-	const overridden = new Set(searchState.overriddenProvidedFilterTypes.value)
-	const provided = instanceFilters.value.filter((filter) => !overridden.has(filter.type))
-	const active = [...searchState.currentFilters.value, ...provided].filter(
-		(filter) => !('negative' in filter && filter.negative),
-	)
-	const unique = (values: string[]) => [...new Set(values)]
-	const options = (match: (type: string) => boolean) =>
-		unique(active.filter((filter) => match(filter.type)).map((filter) => filter.option))
-
-	const versions = options((type) => type === 'game_version')
-	const modLoaders = options((type) => type === 'mod_loader').filter((loader) =>
-		(CURSEFORGE_LOADERS as readonly string[]).includes(loader),
-	)
-	const categoryIds = options((type) => type.startsWith('category_'))
-		.map(
-			(name) =>
-				curseforgeCategories.value.find((c) => c.name.toLowerCase() === name.toLowerCase())?.id,
-		)
-		.filter((id): id is number => id !== undefined)
-
-	const tooMany = versions.length > 1 || modLoaders.length > 1 || categoryIds.length > 1
-	curseforgeNotice.value = tooMany ? formatMessage(messages.curseforgeSingleFilter) : null
-
-	const loader = modLoaders[0] === 'quilt' ? 'fabric' : (modLoaders[0] ?? null)
-	const pageSize = searchState.maxResults.value
-	return {
-		query: searchState.query.value,
-		game_version: versions[0] ?? null,
-		loader,
-		category_id: categoryIds[0] ?? null,
-		sort: searchState.effectiveCurrentSortType.value.name,
-		index: (searchState.currentPage.value - 1) * pageSize,
-		page_size: pageSize,
-	}
-}
-
-async function searchCurseforge() {
-	const pageSize = searchState.maxResults.value
-	const empty = { projectHits: [], serverHits: [], total_hits: 0, per_page: pageSize }
-	if (!curseforgeConfigured.value) {
-		curseforgeError.value = null
-		curseforgeNotice.value = null
-		return empty
-	}
-
-	const params = currentCurseforgeParams()
-	debugLog('searching curseforge', params)
-	try {
-		const result = await queryClient.fetchQuery({
-			queryKey: ['curseforge', 'search', params],
-			queryFn: () => curseforge_search(params),
-			staleTime: 30_000,
-		})
-		curseforgeError.value = null
-
-		const hide = !!instance.value && instanceHideInstalled.value
-		const hits = result.hits
-			.filter((project) => !(hide && hiddenCurseforgeIds.value.has(project.mod_id)))
-			.map(toCurseforgeHit)
-		return {
-			projectHits: hits,
-			serverHits: [],
-			total_hits: result.total_hits,
-			per_page: result.page_size || pageSize,
-		}
-	} catch (error) {
-		curseforgeError.value = errorMessage(error)
-		return empty
-	}
-}
-
-function setContentSource(source: ContentPlatform) {
-	if (contentSource.value === source) return
-	contentSource.value = source
-
-	const validCategories = new Set(
-		(source === 'curseforge' ? curseforgeTagCategories.value : (categories.value ?? [])).map(
-			(category) => category.name.toLowerCase(),
-		),
-	)
-	searchState.currentFilters.value = searchState.currentFilters.value.filter(
-		(filter) =>
-			!filter.type.startsWith('category_') || validCategories.has(filter.option.toLowerCase()),
-	)
-	searchState.currentPage.value = 1
-	void searchState.refreshSearch()
-}
-
-const curseforgeSupportedFilterTypes = (id: string) =>
-	id === 'game_version' || id === 'mod_loader' || id.startsWith('category_')
-
-const hiddenFilterTypes = computed(() =>
-	isCurseforge.value
-		? searchState.filters.value
-				.map((filter) => filter.id)
-				.filter((id) => !curseforgeSupportedFilterTypes(id))
-		: [],
-)
-
-function markCurseforgeInstalled(modId: number) {
-	newlyInstalledCurseforgeIds.value = new Set([...newlyInstalledCurseforgeIds.value, modId])
-	installedCurseforgeIds.value = new Set([...installedCurseforgeIds.value, modId])
-}
-
-function getCurseforgeCardActions(result: CurseforgeHit): CardAction[] {
-	const project = curseforgeProjects.get(result.project_id)
-	const modId = result.curseforge_mod_id
-	if (!project) return []
-
-	if (!project.allow_distribution) {
-		return [
-			{
-				key: 'open',
-				label: formatMessage(messages.downloadOnCurseforge),
-				icon: ExternalIcon,
-				color: 'brand',
-				type: 'outlined',
-				tooltip: formatMessage(messages.distributionBlocked),
-				onClick: () => {
-					openUrl(project.website_url).catch(handleError)
-				},
-			},
-		]
-	}
-
-	const isInstalling = installingCurseforgeIds.value.has(modId)
-	const isInstalled = !!instance.value && allCurseforgeInstalledIds.value.has(modId)
-	return [
-		{
-			key: 'install',
-			label: formatMessage(
-				isInstalling
-					? messages.installingToServer
-					: isInstalled
-						? commonMessages.installedLabel
-						: instance.value
-							? commonMessages.installButton
-							: messages.addToAnInstance,
-			),
-			icon: isInstalling ? SpinnerIcon : isInstalled ? CheckIcon : PlusIcon,
-			iconClass: isInstalling ? 'animate-spin' : undefined,
-			disabled: isInstalled || isInstalling,
-			color: 'brand',
-			type: 'outlined',
-			onClick: async () => {
-				if (!instance.value) {
-					await curseforgeInstallModal.value?.show(project)
-					return
-				}
-				installingCurseforgeIds.value.add(modId)
-				try {
-					const report = await installCurseforgeMod(instance.value.id, project)
-					if (report) markCurseforgeInstalled(modId)
-				} finally {
-					installingCurseforgeIds.value.delete(modId)
-				}
-			},
-		},
-	]
-}
-
-function handleCurseforgeContextMenu(event: MouseEvent, result: CurseforgeHit) {
-	contextMenuRef.value?.showMenu(event, result, [
-		{ name: 'open_curseforge_link' },
-		{ name: 'copy_curseforge_link' },
-	])
-}
-
-function curseforgeUrlOf(result: { project_id?: string | null }) {
-	return result.project_id ? curseforgeProjects.get(result.project_id)?.website_url : undefined
-}
-
-function onContextMenu(event: MouseEvent, result: Labrinth.Search.v3.ResultSearchProject) {
-	if (isCurseforgeResult(result)) {
-		handleCurseforgeContextMenu(event, result as CurseforgeHit)
-		return
-	}
-	handleRightClick(event, result)
-}
-
-function onContextMenuOption(args: Parameters<typeof handleOptionsClick>[0]) {
-	if (args.option === 'open_curseforge_link' || args.option === 'copy_curseforge_link') {
-		const url = curseforgeUrlOf(args.item as { project_id?: string })
-		if (!url) return
-		if (args.option === 'open_curseforge_link') openUrl(url).catch(handleError)
-		else void navigator.clipboard.writeText(url)
-		return
-	}
-	handleOptionsClick(args)
-}
-
-watch(contentSource, () => {
-	curseforgeError.value = null
-	curseforgeNotice.value = null
-})
-
-watch(curseforgeConfigured, () => {
-	if (isCurseforge.value) void searchState.refreshSearch()
-})
-
-watch(
-	() => route.query.src,
-	(source) => {
-		if (source === 'curseforge' || source === 'modrinth') {
-			if (source !== contentSource.value) setContentSource(source)
-		}
-	},
-)
-
 const lockedFilterMessages = computed(() => ({
 	gameVersion: formatMessage(messages.gameVersionProvidedByInstance),
 	modLoader: formatMessage(messages.modLoaderProvidedByInstance),
@@ -1172,10 +808,9 @@ const searchState = useBrowseSearch({
 	active: browseRouteActive,
 	providedFilters: instanceFilters,
 	search,
-	persistentQueryParams: ['i', 'ai', 'from', 'src'],
+	persistentQueryParams: ['i', 'ai', 'from'],
 	getExtraQueryParams: () => ({
 		ai: instanceHideInstalled.value ? 'true' : undefined,
-		src: sourceSwitchVisible.value ? contentSource.value : undefined,
 	}),
 })
 
@@ -1222,7 +857,7 @@ useAppEvent('instance', async (event) => {
 	}
 
 	if (instance.value && event.instance_id === instance.value.id && event.event === 'synced') {
-		await Promise.all([refreshInstalledProjectIds(), refreshInstalledCurseforgeIds()])
+		await refreshInstalledProjectIds()
 		await searchState.refreshSearch()
 	}
 })
@@ -1270,18 +905,10 @@ provideBrowseManager({
 	...searchState,
 	advancedFiltersCollapsed,
 	dismissedPhotosensitivityFilterWarning,
-	getProjectLink: (result: Labrinth.Search.v3.ResultSearchProject) => {
-		if (isCurseforgeResult(result)) {
-			return {
-				path: `/curseforge/${result.project_id.slice('curseforge:'.length)}`,
-				query: { ...getProjectBrowseQuery(), b: route.fullPath },
-			}
-		}
-		return {
-			path: `/project/${result.project_id ?? result.slug}`,
-			query: getProjectBrowseQuery(),
-		}
-	},
+	getProjectLink: (result: Labrinth.Search.v3.ResultSearchProject) => ({
+		path: `/project/${result.project_id ?? result.slug}`,
+		query: getProjectBrowseQuery(),
+	}),
 	getServerProjectLink: (result: Labrinth.Search.v3.ResultSearchProject) => ({
 		path: `/project/${result.slug ?? result.project_id}`,
 		query: getProjectBrowseQuery(),
@@ -1320,8 +947,7 @@ provideBrowseManager({
 	onInstalled: onSearchResultInstalled,
 	serverPings,
 	getServerModpackContent,
-	onContextMenu,
-	hiddenFilterTypes,
+	onContextMenu: handleRightClick,
 	offline,
 	lockedFilterMessages,
 })
@@ -1329,44 +955,21 @@ provideBrowseManager({
 
 <template>
 	<div class="flex flex-col gap-3 p-6">
-		<p class="m-0 text-sm text-secondary">
-			{{
-				formatMessage(isCurseforge ? messages.contentFromCurseforge : messages.contentFromModrinth)
-			}}
-		</p>
+		<p class="m-0 text-sm text-secondary">{{ formatMessage(messages.contentFromModrinth) }}</p>
 		<BrowsePageLayout>
 			<template #after>
-				<ContextMenu ref="contextMenuRef" @option-clicked="onContextMenuOption">
+				<ContextMenu ref="contextMenuRef" @option-clicked="handleOptionsClick">
 					<template #open_link>
 						<GlobeIcon /> {{ formatMessage(commonMessages.openInModrinthButton) }} <ExternalIcon />
 					</template>
 					<template #copy_link>
 						<ClipboardCopyIcon /> {{ formatMessage(commonMessages.copyLinkButton) }}
 					</template>
-					<template #open_curseforge_link>
-						<GlobeIcon /> {{ formatMessage(messages.openOnCurseforge) }} <ExternalIcon />
-					</template>
-					<template #copy_curseforge_link>
-						<ClipboardCopyIcon /> {{ formatMessage(commonMessages.copyLinkButton) }}
-					</template>
 				</ContextMenu>
 			</template>
 		</BrowsePageLayout>
-		<CurseforgeInstallModal ref="curseforgeInstallModal" @installed="markCurseforgeInstalled" />
 		<Teleport v-if="browseRouteActive" to="#sidebar-teleport-target">
-			<BrowseSidebar>
-				<template #prepend>
-					<ContentSourceSwitch
-						v-if="sourceSwitchVisible"
-						:model-value="contentSource"
-						:needs-key="contentSource === 'curseforge' && !curseforgeConfigured"
-						:notice="curseforgeNotice"
-						:error="curseforgeError"
-						@update:model-value="setContentSource"
-						@open-settings="openCurseforgeSettings?.()"
-					/>
-				</template>
-			</BrowseSidebar>
+			<BrowseSidebar />
 		</Teleport>
 	</div>
 </template>

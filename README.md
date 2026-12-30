@@ -9,7 +9,6 @@ It is licensed under the GNU General Public License, Version 3 only, like the co
 - No ads, analytics, news feed or Modrinth Hosting.
 - Signing in with a Modrinth account is optional.
 - Offline accounts.
-- CurseForge as a second source of mods next to Modrinth, with a switch in Discover. It needs a free API key from console.curseforge.com, added in Settings.
 - Import instances, accounts and settings from Modrinth App, and instances from Crystal Launcher.
 - Export and import your settings to share them.
 - Optional automatic updates and a version picker.
@@ -38,7 +37,7 @@ Put an empty file named `portable` next to `Crakrinth.exe`, or use the portable 
 
 ## Privacy
 
-The app sends no analytics. It contacts Modrinth for projects and versions, Microsoft and Mojang for sign in and game files, GitHub for updates, and CurseForge when you use it.
+The app sends no analytics. It contacts Modrinth for projects and versions, Microsoft and Mojang for sign in and game files and GitHub for updates.
 
 ## Offline and slow connections
 

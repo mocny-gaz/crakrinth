@@ -9,7 +9,6 @@
 - Import instances, accounts and settings from Modrinth App. Import instances from Crystal Launcher.
 - Imported instances install the Minecraft files they miss before the first launch.
 - Optimised Java reuses the Java of Modrinth App.
-- CurseForge as a second source of mods, next to Modrinth, with a switch in Discover, source badges, dependencies and updates. It needs a free API key from console.curseforge.com, added in Settings.
 - Accent color picker.
 - Discord status under the Crakrinth name. The friend maker option shows your world or server and can be turned off in Settings.
 - Export and import your settings to share them.

@@ -44,7 +44,10 @@ const jumpBackInItems = ref<JumpBackInItem[]>([])
 const loading = ref(true)
 const serverData = ref<Record<string, ServerData>>({})
 const protocolVersions = ref<Record<string, ProtocolVersion | null>>({})
-const gameVersions = ref<GameVersion[]>(await get_game_versions().catch(() => []))
+const gameVersions = ref<GameVersion[]>([])
+get_game_versions()
+	.then((versions) => (gameVersions.value = versions))
+	.catch(() => {})
 
 const MIN_JUMP_BACK_IN = 3
 const MAX_JUMP_BACK_IN = 6
@@ -79,7 +82,7 @@ watch([() => props.recentInstances, () => showWorlds.value], async () => {
 	})
 })
 
-await populateJumpBackIn()
+void populateJumpBackIn()
 	.catch(() => {
 		console.error('Failed to populate jump back in')
 	})
@@ -124,18 +127,6 @@ async function populateJumpBackIn() {
 				address: (item.world as ServerWorld).address,
 			}))
 
-		// fetch protocol versions for all unique MC versions with server worlds
-		const uniqueServerInstances = new Set<string>(servers.map((x) => x.instanceId))
-		await Promise.all(
-			[...uniqueServerInstances].map((instanceId) =>
-				get_instance_protocol_version(instanceId)
-					.then((protoVer) => (protocolVersions.value[instanceId] = protoVer))
-					.catch(() => {
-						console.error(`Failed to get instance protocol for: ${instanceId} `)
-					}),
-			),
-		)
-
 		// initialize server data
 		servers.forEach(({ address }) => {
 			if (!serverData.value[address]) {
@@ -145,8 +136,20 @@ async function populateJumpBackIn() {
 			}
 		})
 
-		servers.forEach(({ instanceId, address }) =>
-			refreshServerData(serverData.value[address], protocolVersions.value[instanceId], address),
+		// a protocol lookup can need the network so the list does not wait for it
+		const uniqueServerInstances = new Set<string>(servers.map((x) => x.instanceId))
+		void Promise.all(
+			[...uniqueServerInstances].map((instanceId) =>
+				get_instance_protocol_version(instanceId)
+					.then((protoVer) => (protocolVersions.value[instanceId] = protoVer))
+					.catch(() => {
+						console.error(`Failed to get instance protocol for: ${instanceId} `)
+					}),
+			),
+		).then(() =>
+			servers.forEach(({ instanceId, address }) =>
+				refreshServerData(serverData.value[address], protocolVersions.value[instanceId], address),
+			),
 		)
 	}
 

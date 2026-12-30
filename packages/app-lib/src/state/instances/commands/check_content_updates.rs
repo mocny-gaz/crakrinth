@@ -51,8 +51,6 @@ pub(crate) async fn refresh_content_updates(
         state,
     )
     .await?;
-    crate::state::curseforge::refresh_updates_if_configured(instance_id, state)
-        .await;
 
     Ok(())
 }

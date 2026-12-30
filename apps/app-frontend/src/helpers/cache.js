@@ -1,5 +1,10 @@
 import { invoke } from '@tauri-apps/api/core'
 
+// asks for fresh data and falls back to the saved copy when that fails
+export function fresh_or_saved(load, key) {
+	return load(key, 'must_revalidate').catch(() => load(key))
+}
+
 export async function get_project(id, cacheBehaviour) {
 	return await invoke('plugin:cache|get_project', { id, cacheBehaviour })
 }

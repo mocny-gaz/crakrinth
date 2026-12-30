@@ -52,7 +52,6 @@ export interface EmbeddedContentMetadata {
 
 export interface ContentCardTableItem {
 	id: string
-	platform?: 'modrinth' | 'curseforge' | null
 	project: ContentCardProject
 	projectLink?: string | RouteLocationRaw
 	version?: ContentCardVersion

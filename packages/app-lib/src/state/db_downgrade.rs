@@ -5,7 +5,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
-const CURSEFORGE_MIGRATION: i64 = 20261201120000;
 
 type Schema = BTreeMap<String, BTreeSet<String>>;
 
@@ -130,17 +129,15 @@ async fn prepare_inner(
 
     let migrator = sqlx::migrate!();
 
-    // one build shipped this file without its comments so both checksums exist
-    for migration in migrator
-        .migrations
-        .iter()
-        .filter(|migration| migration.version == CURSEFORGE_MIGRATION)
-    {
+    // line endings and comment edits change a checksum but not the schema
+    for migration in migrator.migrations.iter() {
         sqlx::query(
-            "UPDATE _sqlx_migrations SET checksum = ? WHERE version = ?",
+            "UPDATE _sqlx_migrations SET checksum = ? \
+             WHERE version = ? AND checksum != ?",
         )
         .bind(&*migration.checksum)
         .bind(migration.version)
+        .bind(&*migration.checksum)
         .execute(pool)
         .await?;
     }
@@ -394,19 +391,31 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_changed_curseforge_migration_still_opens() {
+    async fn changed_checksums_still_open() {
         let pool = reference_pool().await.unwrap();
-        sqlx::query(
-            "UPDATE _sqlx_migrations SET checksum = x'00' WHERE version = ?",
-        )
-        .bind(CURSEFORGE_MIGRATION)
-        .execute(&pool)
-        .await
-        .unwrap();
+        sqlx::query("UPDATE _sqlx_migrations SET checksum = x'00'")
+            .execute(&pool)
+            .await
+            .unwrap();
         assert!(sqlx::migrate!().run(&pool).await.is_err());
 
         prepare_copy(&pool).await.unwrap();
         sqlx::migrate!().run(&pool).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn released_migrations_are_never_edited() {
+        let sql = sqlx::migrate!()
+            .migrations
+            .iter()
+            .filter(|migration| migration.version <= 20261201120000)
+            .map(|migration| migration.sql.replace("\r\n", "\n"))
+            .collect::<String>();
+        let hash = crate::util::fetch::sha1_async(sql.into()).await.unwrap();
+        assert_eq!(
+            hash, "67734291f6ebdfcad16d385ea1311dad4c2101f1",
+            "a released migration was edited, add a new migration instead"
+        );
     }
 
     #[tokio::test]

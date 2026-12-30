@@ -15,7 +15,6 @@ pub use self::dirs::*;
 mod instance_types;
 pub use self::instance_types::*;
 
-pub(crate) mod curseforge;
 pub(crate) mod extra_settings;
 pub(crate) mod instances;
 pub(crate) mod settings_share;

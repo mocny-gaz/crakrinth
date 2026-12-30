@@ -219,18 +219,6 @@ const messages = defineMessages({
 
 let savedModalState: ManagedContentModalState | null = null
 
-function isCurseforgeItem(item: ContentItem): boolean {
-	return item.platform === 'curseforge'
-}
-
-function contentItemUrl(item: ContentItem): string | null {
-	const slug = item.project?.slug
-	if (!slug) return null
-	return isCurseforgeItem(item)
-		? `https://www.curseforge.com/minecraft/mc-mods/${slug}`
-		: `https://modrinth.com/${item.project_type}/${slug}`
-}
-
 function contentOwnerLink(owner: ContentOwner): NonNullable<ContentOwner['link']> {
 	if (owner.type === 'user') return `/user/${encodeURIComponent(owner.id)}`
 	return () => {
@@ -273,7 +261,6 @@ const contentQuery = useQuery(
 )
 const loading = ref(contentQuery.data.value === undefined)
 const projects = ref<ContentItem[]>([])
-const showSourceBadges = computed(() => projects.value.some(isCurseforgeItem))
 
 const installingBuffer = ref<ContentItem[]>([])
 const handledInstallRevision = ref(0)
@@ -1044,11 +1031,6 @@ async function handleUpdate(id: string) {
 	if (!item || item.locked || !canUpdateProject(item) || !item.project?.id || !item.version?.id)
 		return
 
-	if (isCurseforgeItem(item)) {
-		await updateProject(item)
-		return
-	}
-
 	const requestId = beginUpdateRequest()
 	const itemId = getContentItemId(item)
 
@@ -1473,16 +1455,18 @@ async function handleShareItems(
 			break
 		case 'urls':
 			text = source
-				.map(contentItemUrl)
-				.filter((url): url is string => !!url)
+				.filter((x) => x.project?.slug)
+				.map((x) => `https://modrinth.com/${x.project_type}/${x.project?.slug}`)
 				.join('\n')
 			break
 		case 'markdown':
 			text = source
 				.map((x) => {
 					const name = x.project?.title ?? x.file_name
-					const url = contentItemUrl(x)
-					return url ? `[${name}](${url})` : name
+					if (x.project?.slug) {
+						return `[${name}](https://modrinth.com/${x.project_type}/${x.project.slug})`
+					}
+					return name
 				})
 				.join('\n')
 			break
@@ -1500,14 +1484,15 @@ function getOverflowOptions(item: ContentItem): OverflowMenuOption[] {
 		action: () => highlightModInInstance(instance.value.id, item.file_path),
 	})
 
-	const itemUrl = contentItemUrl(item)
-	if (itemUrl) {
+	if (item.project?.slug) {
 		options.push({
 			id: 'copy-link',
 			label: formatMessage(commonMessages.copyLinkButton),
 			icon: ClipboardCopyIcon,
 			action: async () => {
-				await navigator.clipboard.writeText(itemUrl)
+				await navigator.clipboard.writeText(
+					`https://modrinth.com/${item.project_type}/${item.project?.slug}`,
+				)
 			},
 		})
 	}
@@ -1657,14 +1642,8 @@ provideContentManager({
 			title: item.embedded_metadata?.name ?? item.file_name.replace('.disabled', ''),
 			icon_url: item.embedded_metadata?.icon_url ?? null,
 		},
-		platform: showSourceBadges.value || isCurseforgeItem(item) ? item.platform : undefined,
 		projectLink: item.project?.id
-			? {
-					path: isCurseforgeItem(item)
-						? `/curseforge/${item.project.id.replace('curseforge:', '')}`
-						: `/project/${item.project.id}`,
-					query: { i: instancePage.instanceId.value },
-				}
+			? { path: `/project/${item.project.id}`, query: { i: instancePage.instanceId.value } }
 			: undefined,
 		version: item.version ?? {
 			id: item.file_name,
@@ -1672,7 +1651,7 @@ provideContentManager({
 			file_name: item.file_name,
 		},
 		versionLink:
-			item.project?.id && item.version?.id && !isCurseforgeItem(item)
+			item.project?.id && item.version?.id
 				? {
 						path: `/project/${item.project.id}/version/${item.version.id}`,
 						query: { i: instancePage.instanceId.value },
@@ -1681,7 +1660,7 @@ provideContentManager({
 		owner: item.owner
 			? {
 					...item.owner,
-					link: isCurseforgeItem(item) ? undefined : contentOwnerLink(item.owner),
+					link: contentOwnerLink(item.owner),
 				}
 			: undefined,
 		external: item.external ?? !item.project,
@@ -1689,11 +1668,7 @@ provideContentManager({
 		locked: item.locked,
 		installing: item.installing,
 		hideDelete: !canDeleteContent(item),
-		hideSwitchVersion:
-			!canChangeContentVersion(item) ||
-			!item.project?.id ||
-			!item.version?.id ||
-			isCurseforgeItem(item),
+		hideSwitchVersion: !canChangeContentVersion(item) || !item.project?.id || !item.version?.id,
 		hasUpdate: canUpdateProject(item) && !item.locked,
 	}),
 	showSharedContentFilter,

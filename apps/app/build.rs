@@ -263,24 +263,6 @@ fn main() {
                     ),
             )
             .plugin(
-                "curseforge",
-                InlinedPlugin::new()
-                    .commands(&[
-                        "curseforge_key_status",
-                        "curseforge_set_api_key",
-                        "curseforge_search",
-                        "curseforge_categories",
-                        "curseforge_get_project",
-                        "curseforge_get_description",
-                        "curseforge_get_files",
-                        "curseforge_installed_mod_ids",
-                        "curseforge_install",
-                    ])
-                    .default_permission(
-                        DefaultPermissionRule::AllowAllCommands,
-                    ),
-            )
-            .plugin(
                 "tags",
                 InlinedPlugin::new()
                     .commands(&[

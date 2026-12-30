@@ -1,6 +1,5 @@
 use sqlx::SqlitePool;
 
-pub const CURSEFORGE_API_KEY: &str = "curseforge.api_key";
 pub const DISCORD_FRIEND_MAKER: &str = "discord.friend_maker";
 
 pub async fn get(
@@ -28,14 +27,6 @@ pub async fn set(
     .bind(value)
     .execute(pool)
     .await?;
-    Ok(())
-}
-
-pub async fn delete(pool: &SqlitePool, key: &str) -> crate::Result<()> {
-    sqlx::query("DELETE FROM app_extra_settings WHERE key = ?")
-        .bind(key)
-        .execute(pool)
-        .await?;
     Ok(())
 }
 
@@ -79,14 +70,12 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn values_round_trip_and_delete() {
+    async fn values_round_trip() {
         let (pool, _dir) = test_pool().await;
         assert_eq!(get(&pool, "k").await.unwrap(), None);
         set(&pool, "k", "one").await.unwrap();
         set(&pool, "k", "two").await.unwrap();
         assert_eq!(get(&pool, "k").await.unwrap().as_deref(), Some("two"));
-        delete(&pool, "k").await.unwrap();
-        assert_eq!(get(&pool, "k").await.unwrap(), None);
     }
 
     #[tokio::test]

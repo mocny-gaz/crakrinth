@@ -4,7 +4,6 @@ import { Button, defineMessages, injectNotificationManager, useVIntl } from '@mo
 import { open, save } from '@tauri-apps/plugin-dialog'
 import { computed, ref } from 'vue'
 
-import { errorMessage } from '@/composables/curseforge/use-curseforge-install'
 import { accentColor, setAccentColor } from '@/helpers/accent-color.ts'
 import { modrinthSignInEnabled, setModrinthSignInEnabled } from '@/helpers/modrinth-account.ts'
 import {
@@ -14,6 +13,16 @@ import {
 	type SharedSettingsGroup,
 	type SharedSettingsPreview,
 } from '@/helpers/settings.ts'
+
+function errorMessage(error: unknown): string {
+	if (typeof error === 'string') return error
+	if (error && typeof error === 'object') {
+		const candidate = error as { message?: unknown; error?: unknown }
+		if (typeof candidate.message === 'string') return candidate.message
+		if (typeof candidate.error === 'string') return candidate.error
+	}
+	return String(error)
+}
 
 const { formatMessage } = useVIntl()
 const { addNotification } = injectNotificationManager()

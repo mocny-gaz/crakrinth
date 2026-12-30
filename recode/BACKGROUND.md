@@ -13,7 +13,7 @@ This is everything the app does on its own while it is open and you are not clic
 | Update check when automatic updates are on | Every 5 minutes | Yes, to GitHub. A found update is downloaded unless the connection is metered |
 | Update setting check when automatic updates are off | Every 5 minutes | No |
 | Update check on Linux deb and rpm installs, which cannot update themselves | Every 5 minutes | Yes, to GitHub |
-| Refresh of expired saved project data, after a screen asked for it | Once per item at a time, and after a failure not again for 60 seconds | Yes, to Modrinth and CurseForge |
+| Refresh of expired saved project data, after a screen asked for it | Once per item at a time, and after a failure not again for 60 seconds | Yes, to Modrinth |
 
 ## At start only
 

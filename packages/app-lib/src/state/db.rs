@@ -108,3 +108,25 @@ async fn stale_data_cleanup(pool: &Pool<Sqlite>) -> crate::Result<()> {
 
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn the_app_opens_a_database_with_a_changed_checksum() {
+        let dir = tempfile::tempdir().unwrap();
+        unsafe { std::env::set_var("THESEUS_DB_BACKUP_DIR", dir.path()) };
+        let path = dir.path().join("app.db");
+        let pool = open_migrated_app_db(&path).await.unwrap();
+        sqlx::query(
+            "UPDATE _sqlx_migrations SET checksum = x'00' WHERE version = 20261201120000",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        pool.close().await;
+
+        connect_app_db(&path).await.unwrap();
+    }
+}

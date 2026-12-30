@@ -19,6 +19,3 @@ export const appSettingsModalContextKey: InjectionKey<AppSettingsModalContext> =
 export const appSettingsModalOpenProfileKey: InjectionKey<() => void> = Symbol(
 	'appSettingsModalOpenProfile',
 )
-export const appSettingsModalOpenCurseforgeKey: InjectionKey<() => void> = Symbol(
-	'appSettingsModalOpenCurseforge',
-)

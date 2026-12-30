@@ -40,7 +40,6 @@ import ImportSettings from '@/components/ui/settings/display/ImportSettings.vue'
 import LanguageSettings from '@/components/ui/settings/display/LanguageSettings.vue'
 import ShareSettings from '@/components/ui/settings/display/ShareSettings.vue'
 import UpdateSettings from '@/components/ui/settings/display/UpdateSettings.vue'
-import CurseforgeSettings from '@/components/ui/settings/instances/CurseforgeSettings.vue'
 import DefaultInstanceSettings from '@/components/ui/settings/instances/DefaultInstanceSettings.vue'
 import JavaSettings from '@/components/ui/settings/instances/JavaSettings.vue'
 import ResourceManagementSettings from '@/components/ui/settings/instances/ResourceManagementSettings.vue'
@@ -199,15 +198,6 @@ const tabs = [
 	},
 	{
 		name: defineMessage({
-			id: 'app.settings.tabs.curseforge',
-			defaultMessage: 'CurseForge',
-		}),
-		category: tabCategories.instances,
-		icon: DownloadIcon,
-		content: CurseforgeSettings,
-	},
-	{
-		name: defineMessage({
 			id: 'app.settings.tabs.about',
 			defaultMessage: 'About',
 		}),
@@ -274,14 +264,6 @@ function showAbout(): void {
 	modal.value?.show()
 }
 
-function showCurseforge(): void {
-	const index = availableTabs.value.findIndex((tab) => tab.content === CurseforgeSettings)
-	if (index >= 0) {
-		modal.value?.setTab(index)
-	}
-	modal.value?.show()
-}
-
 function showProfile(): void {
 	const profileTabIndex = availableTabs.value.findIndex((tab) => tab.content === ProfileSettings)
 	if (profileTabIndex >= 0) {
@@ -290,7 +272,7 @@ function showProfile(): void {
 	modal.value?.show()
 }
 
-defineExpose({ show, showAbout, showProfile, showCurseforge })
+defineExpose({ show, showAbout, showProfile })
 
 const { progress, version: downloadingVersion } = injectAppUpdateDownloadProgress()
 

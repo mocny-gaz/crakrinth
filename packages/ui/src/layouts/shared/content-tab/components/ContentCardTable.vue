@@ -268,7 +268,6 @@ function handleSort(column: ContentCardTableSortColumn) {
 					:key="item.id"
 					data-content-card-item
 					:project="item.project"
-					:platform="item.platform"
 					:project-link="item.projectLink"
 					:version="item.version"
 					:version-link="item.versionLink"
@@ -337,7 +336,6 @@ function handleSort(column: ContentCardTableSortColumn) {
 				:key="item.id"
 				data-content-card-item
 				:project="item.project"
-				:platform="item.platform"
 				:project-link="item.projectLink"
 				:version="item.version"
 				:version-link="item.versionLink"

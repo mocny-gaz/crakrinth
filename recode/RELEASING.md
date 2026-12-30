@@ -6,7 +6,6 @@ A release is a tag. The workflow `.github/workflows/crak-release.yml` builds the
 1. `pnpm --filter=@modrinth/app exec tauri signer generate -w crak.key`
 2. Repository secrets `TAURI_PRIVATE_KEY` (contents of `crak.key`) and `TAURI_KEY_PASSWORD`.
 3. Repository variable `UPDATER_PUBKEY` (contents of `crak.key.pub`).
-4. Optional: secret `CURSEFORGE_API_KEY`. It is compiled into the app and readable by everyone who downloads it. Without it each person adds their own key in Settings > CurseForge.
 
 ## Every release
 1. Apply the patches, then check `recode/TASKS.md` for the Windows tests that are still open.

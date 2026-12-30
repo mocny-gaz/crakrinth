@@ -270,6 +270,7 @@ import {
 } from '@/composables/instances/use-server-status-query'
 import { useAppEvent } from '@/composables/use-app-event'
 import {
+	fresh_or_saved,
 	get_organization,
 	get_project,
 	get_project_v3,
@@ -611,8 +612,8 @@ function reportProject() {
 async function fetchProjectData() {
 	projectBreadcrumbLabel.value = getProjectBreadcrumbLabel(route.params.id)
 	const [project, projectV3Result] = await Promise.all([
-		get_project(route.params.id, 'must_revalidate').catch(handleError),
-		get_project_v3(route.params.id, 'must_revalidate').catch(handleError),
+		fresh_or_saved(get_project, route.params.id).catch(handleError),
+		fresh_or_saved(get_project_v3, route.params.id).catch(handleError),
 	])
 	projectV3.value = projectV3Result
 
@@ -625,7 +626,7 @@ async function fetchProjectData() {
 	projectBreadcrumbLabel.value = project.title
 	;[versions.value, members.value, categories.value, instance.value, instanceProjects.value] =
 		await Promise.all([
-			get_version_many(project.versions, 'must_revalidate').catch(handleError),
+			fresh_or_saved(get_version_many, project.versions).catch(handleError),
 			get_team(project.team).catch(handleError),
 			get_categories().catch(handleError),
 			route.query.i ? getInstance(route.query.i).catch(handleError) : Promise.resolve(),

@@ -525,7 +525,7 @@ pub async fn create_mrpack_json(
     let state = State::get().await?;
     let projects = get_projects(
         &metadata.instance.id,
-        Some(CacheBehaviour::MustRevalidate),
+        Some(CacheBehaviour::StaleWhileRevalidateSkipOffline),
     )
     .await?
     .into_iter()
@@ -537,7 +537,7 @@ pub async fn create_mrpack_json(
     let version_ids = projects.iter().map(|x| &*x.1).collect::<Vec<_>>();
     let versions = CachedEntry::get_version_v3_many(
         &version_ids,
-        Some(CacheBehaviour::MustRevalidate),
+        Some(CacheBehaviour::StaleWhileRevalidateSkipOffline),
         &state.pool,
         &state.api_semaphore,
     )
